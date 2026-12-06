@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Home and Warranty Life</string>
+    <string name="title_activity_main">Home and Warranty Life</string>
+    <string name="package_name">systems.victis.homewarrantylife</string>
+    <string name="custom_url_scheme">systems.victis.homewarrantylife</string>
+    <string name="file_saved">Saved</string>
+    <string name="file_not_saved">Couldn\'t save the file</string>
+    <string name="reminders_channel">Warranty reminders</string>
+    <string name="reminders_channel_about">Before a warranty or protection plan runs out</string>
+    <string name="reminder_public">Reminder</string>
+</resources>

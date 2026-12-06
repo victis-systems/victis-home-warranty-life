@@ -1,0 +1,44 @@
+# Runs the warranty math and receipt parser tests, the app walk-through (the real
+# index.html in jsdom), and the real offline receipt reader on a sample receipt photo.
+# No browser download, no network, no secrets.
+name: Tests
+
+# Minutes-saving (2026-12-05): no runs on push; pull requests to main or by hand only.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    Warranty math, receipt reader and app walk-through
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            android-app/package-lock.json
+
+      - name: Install test tools
+        run: npm ci
+
+      # The receipt reader's engine and English model, the same files the app ships.
+      - name: Install the receipt reader
+        working-directory: android-app
+        run: npm ci
+
+      - name: Run tests
+        run: npm test

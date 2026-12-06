@@ -1,0 +1,11 @@
+{
+  "name": "victis-home-warranty-life-tests",
+  "private": true,
+  "description": "Tests for Home and Warranty Life. Not part of the app; nothing here ships.",
+  "scripts": {
+    "test": "node --test --test-force-exit tests/core.test.cjs tests/ui.test.cjs tests/ocr.test.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "25.0.1"
+  }
+}
