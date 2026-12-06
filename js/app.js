@@ -88,6 +88,57 @@
   }
   var data = load();
 
+  // ---- The undo copy -------------------------------------------------------------------------------------
+  // Before "Delete everything" (or a backup brought back over the list), the whole list is kept on this device
+  // for 30 days under homewarrantylife.v1.undo, so it can be brought back from More. Never in a backup file.
+  // The photos it uses stay in IndexedDB until the copy expires or is cleared (tidyPhotos lets them go then).
+  var U = window.VictisUndo.create({ key: STORE_KEY + ".undo" });
+  // Inside Victis Dev every app shares one storage, so "Delete everything" is never offered there.
+  function isDevTab() { return window.VictisUndo.isDevTab(window); }
+  function snapshot(label) { return U.snapshot(label, data); }
+  function undoList() { return U.list(); }
+  function heldBySnapshots() {
+    var held = {};
+    U.list().forEach(function (s) {
+      (Array.isArray(s.data.items) ? s.data.items : []).forEach(function (it) {
+        (it && Array.isArray(it.photos) ? it.photos : []).forEach(function (p) { if (p && p.id) held[p.id] = 1; });
+      });
+    });
+    return held;
+  }
+  // Brings back the copy at `index` in undoList(). What's in the list now is kept as a copy first.
+  function undo(index) {
+    var entry = U.list()[index];
+    if (!entry) return false;
+    if (data.items.length) {
+      if (!confirm("Bring back the copy from " + whenText(entry.at) + "? It replaces the " + plural(data.items.length, "thing") + " saved now, and those are kept as an undo copy.")) return false;
+      if (!snapshot("The list before a copy was brought back")) {
+        toast("There's no room on this device for a copy of what's here now, so nothing was changed.");
+        return false;
+      }
+    }
+    var before = data;
+    data = clean(entry.data);
+    if (!save()) { data = before; return false; }
+    U.drop(entry.at);
+    tab = "home"; view = null; stack = [];
+    render();
+    tidyPhotos();
+    toast("Brought back: " + plural(data.items.length, "thing"));
+    return true;
+  }
+  function clearUndo() {
+    U.clear();
+    tidyPhotos();
+  }
+  function whenText(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var t = "";
+    try { t = d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { t = d.toISOString().slice(0, 16).replace("T", " "); }
+    return t;
+  }
+
   // ---- Small helpers -------------------------------------------------------------------------------------
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -503,9 +554,10 @@
       var old = find(item.id);
       if (!old) data.items.push(item);
       else {
-        // Photos taken off in the form are let go once the save is done.
+        // Photos taken off in the form are let go once the save is done (unless an undo copy still uses them).
+        var held = heldBySnapshots();
         old.photos.forEach(function (p) {
-          if (!item.photos.some(function (q) { return q.id === p.id; })) PH.remove(p.id);
+          if (!item.photos.some(function (q) { return q.id === p.id; }) && !held[p.id]) PH.remove(p.id);
         });
         data.items[data.items.indexOf(old)] = item;
       }
@@ -660,6 +712,7 @@
       '<button class="btn primary wide" data-act="backup"' + (data.items.length ? "" : " disabled") + ">Save everything, with photos</button>" +
       '<label class="btn wide file-btn" style="margin-top:10px"><input type="file" accept=".zip,.json,application/zip,application/json" id="f-import" class="sr" />Bring back a backup</label>' +
       '<p class="faint" style="margin-bottom:0" id="space">Everything lives only on this device. A backup is one file you keep somewhere safe, like a USB stick or your computer. It also moves your things to a new phone, or to the computer version.</p></div>';
+    html += undoCard();
     html += '<h2>Learn</h2><div class="card"><ul class="list">' +
       '<li class="item"><a href="https://www.youtube.com/results?search_query=how+to+find+model+and+serial+number+on+appliances">Finding the model and serial number (YouTube)</a></li>' +
       '<li class="item"><a href="https://www.youtube.com/results?search_query=how+to+file+a+warranty+claim">How to make a warranty claim (YouTube)</a></li>' +
@@ -667,11 +720,23 @@
       '<li class="item"><a href="https://www.youtube.com/results?search_query=how+to+make+a+home+inventory+for+insurance">Making a home inventory for insurance (YouTube)</a></li>' +
       "</ul></div>";
     html += '<h2>Privacy</h2><div class="card"><p class="small" style="margin-top:0">Home and Warranty Life has no account and no internet access. Your list, photos and receipts stay on this device. Receipts are read on the device, never sent anywhere. Nobody else can see them, not even the people who made the app.</p>' +
-      '<p class="small soft" style="margin-bottom:0">The video links open in your web browser, which is the only time anything leaves the app.</p></div>' +
-      '<button class="btn danger wide" data-act="wipe" style="margin-top:14px"' + (data.items.length ? "" : " disabled") + ">Delete everything</button>" +
+      '<p class="small soft">The video links open in your web browser, which is the only time anything leaves the app.</p>' +
+      '<p class="small soft" style="margin-bottom:0">After Delete everything, a copy stays on this device for 30 days so it can be brought back here in More. You can clear that copy any time.</p></div>' +
+      (isDevTab() ? "" : '<button class="btn danger wide" data-act="wipe" style="margin-top:14px"' + (data.items.length ? "" : " disabled") + ">Delete everything</button>") +
       '<p class="faint" style="text-align:center;margin-top:18px">Home and Warranty Life ' + VERSION + ". Free and open source (Apache-2.0).</p>";
     setTimeout(showSpace, 0);
     return html;
+  }
+  function undoCard() {
+    var list = undoList();
+    if (!list.length) return "";
+    return '<h2>Bring back what was deleted</h2><div class="card" id="undo-card"><ul class="list">' + list.map(function (s, i) {
+      var n = Array.isArray(s.data.items) ? s.data.items.length : 0;
+      return '<li class="item"><span class="what">' + esc(whenText(s.at)) + '<br /><span class="small soft">' + esc(s.label) + " (" + plural(n, "thing") + ")</span></span>" +
+        '<button class="btn" data-act="undo-bring" data-i="' + i + '">Bring it back</button></li>';
+    }).join("") + "</ul>" +
+      '<p class="faint">Kept only on this device, for 30 days, and never put in a backup file.</p>' +
+      (isDevTab() ? "" : '<button class="link small danger-link" data-act="undo-clear">Clear the undo copy</button>') + "</div>";
   }
   function showSpace() {
     var el = document.getElementById("space");
@@ -746,9 +811,13 @@
       }
       var j = JSON.parse(json || "null");
       if (!j || j.app !== APP_ID) throw new Error("not ours");
-      if (!confirm("Replace everything in Home and Warranty Life with this backup?" + (data.items.length ? " The " + plural(data.items.length, "thing") + " saved now will be replaced." : ""))) return;
+      if (!confirm("Replace everything in Home and Warranty Life with this backup?" + (data.items.length ? " The " + plural(data.items.length, "thing") + " saved now will be replaced. A copy of them is kept on this device for 30 days, so they can be brought back from More." : ""))) return;
+      // What's here now is kept as an undo copy first; its photos stay until that copy is cleared or expires.
+      if (data.items.length && !snapshot("The list before a backup was brought back")) {
+        if (!confirm("There's no room on this device to keep a copy of what's here now, so it couldn't be brought back. Replace it with the backup anyway?")) { toast("Nothing was changed."); return; }
+      }
       var next = clean(j);
-      return PH.clear().then(function () {
+      return Promise.resolve().then(function () {
         return photos.reduce(function (p, ph) {
           return p.then(function () {
             var blob = new Blob([ph.data], { type: "image/jpeg" });
@@ -760,6 +829,7 @@
         save();
         tab = "home"; view = null; stack = [];
         render();
+        tidyPhotos();
         toast("Backup brought back: " + plural(data.items.length, "thing"));
       });
     }).catch(function () {
@@ -952,18 +1022,54 @@
       save();
       render();
     });
-    // Its photos are removed once the chance to undo has passed.
+    // Its photos are removed once the chance to undo has passed (only its own: never one another item or an
+    // undo copy still uses).
     setTimeout(function () {
       if (undone || find(id)) return;
-      it.photos.forEach(function (p) { PH.remove(p.id); });
+      var keep = photosInUse();
+      it.photos.forEach(function (p) { if (!keep[p.id]) PH.remove(p.id); });
     }, 8000);
   }
-  // Photos no item uses (left by a form that was closed, or an app that was closed mid-delete) are cleared.
-  function tidyPhotos() {
-    var keep = {};
+  // Delete everything: never inside Victis Dev. A copy is kept first (with its photos) so it can be brought back.
+  function wipe() {
+    if (isDevTab()) return false;
+    if (!confirm("Delete every item and photo on this device? Save a backup first if you might want them.")) return false;
+    if (!confirm("Really delete everything? A copy is kept on this device for 30 days, so it can be brought back from More. You can clear that copy there too.")) return false;
+    var kept = snapshot("Delete everything");
+    if (!kept && !confirm("There's no room on this device to keep a copy, so this delete couldn't be brought back. Delete everything anyway?")) {
+      toast("Nothing was deleted.");
+      return false;
+    }
+    data = blank();
+    save();
+    scan = null;
+    tab = "home"; view = null; stack = [];
+    render();
+    tidyPhotos();
+    if (kept) {
+      var at = undoList()[0].at;
+      toast("Everything deleted", function () {
+        var i = undoList().map(function (s) { return s.at; }).indexOf(at);
+        if (i >= 0) undo(i);
+      });
+    } else {
+      toast("Everything deleted");
+    }
+    return true;
+  }
+  // Every photo something still needs: the items, a form in progress, and the undo copies.
+  function photosInUse() {
+    var keep = heldBySnapshots();
     data.items.forEach(function (it) { it.photos.forEach(function (p) { keep[p.id] = 1; }); });
     var draft = readDraft();
     if (draft && draft.draft) draft.draft.photos.forEach(function (p) { keep[p.id] = 1; });
+    if (view && view.draft && Array.isArray(view.draft.photos)) view.draft.photos.forEach(function (p) { keep[p.id] = 1; });
+    return keep;
+  }
+  // Photos nothing uses (left by a form that was closed, an app that was closed mid-delete, or an undo copy
+  // that expired or was cleared) are let go.
+  function tidyPhotos() {
+    var keep = photosInUse();
     PH.ids().then(function (ids) { ids.forEach(function (id) { if (!keep[id]) PH.remove(id); }); }, function () {});
   }
 
@@ -1043,16 +1149,14 @@
         break;
       case "remind-on": setReminders(true); break;
       case "notify-settings": phone("openNotificationSettings"); break;
-      case "wipe":
-        if (!confirm("Delete every item and photo on this device? Save a backup first if you might want them.")) return;
-        if (!confirm("Really delete everything? This can't be undone.")) return;
-        data = blank();
-        save();
-        PH.clear();
-        scan = null;
-        tab = "home"; view = null; stack = [];
+      case "wipe": wipe(); break;
+      case "undo-bring": undo(Number(el.dataset.i)); break;
+      case "undo-clear":
+        if (isDevTab()) return;
+        if (!confirm("Clear the undo copy? What was deleted, and its photos, can't be brought back after this.")) return;
+        clearUndo();
         render();
-        toast("Everything deleted");
+        toast("Undo copy cleared");
         break;
     }
   });
@@ -1114,7 +1218,10 @@
   // A reminder's tap opens the app with the item to show.
   window.__homeWarrantyAction = takePhoneAction;
 
-  window.HomeWarrantyLife = { data: function () { return data; }, phoneSummary: phoneSummary, sync: phoneSync, version: VERSION }; // for the tests
+  window.HomeWarrantyLife = { // for the tests
+    data: function () { return data; }, phoneSummary: phoneSummary, sync: phoneSync, version: VERSION,
+    isDevTab: isDevTab, wipe: wipe, snapshot: snapshot, undoList: undoList, undo: undo, clearUndo: clearUndo, tidyPhotos: tidyPhotos,
+  };
 
   var left = readDraft();
   if (left) {

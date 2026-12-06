@@ -130,3 +130,68 @@ test("empty or junk text gives empty answers, never a crash", () => {
     assert.ok(Array.isArray(r.lines));
   }
 });
+
+// The undo copy kept after "Delete everything" (js/core/undo.js).
+const Undo = require("../js/core/undo.js");
+function memStore(limit) {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { if (limit && String(v).length > limit) { const e = new Error("QuotaExceededError"); e.name = "QuotaExceededError"; throw e; } m.set(k, String(v)); },
+    removeItem: (k) => m.delete(k),
+    raw: m,
+  };
+}
+
+test("undo copies: newest first, at most 3, gone after 30 days, secrets blanked, original untouched", () => {
+  let now = Date.parse("2026-12-01T10:00:00Z");
+  const store = memStore();
+  const u = Undo.create({ key: "homewarrantylife.v1.undo", storage: store, now: () => now, scrub: (c) => { c.secret = ""; return c; } });
+  const live = { items: [{ id: "a" }], secret: "pin-1234" };
+  for (let i = 1; i <= 4; i++) { now += 60000; live.items[0].id = "a" + i; assert.equal(u.snapshot("wipe " + i, live), true); }
+  const l = u.list();
+  assert.equal(l.length, 3);
+  assert.deepEqual(l.map((s) => s.label), ["wipe 4", "wipe 3", "wipe 2"]);
+  assert.equal(l[0].data.items[0].id, "a4");
+  assert.equal(l[0].data.secret, "");
+  assert.equal(live.secret, "pin-1234", "the app's own data keeps its secret");
+  assert.ok(!store.raw.get("homewarrantylife.v1.undo").includes("pin-1234"));
+  // 30 days later they are gone, and the stored list is trimmed too.
+  now += 30 * 86400000;
+  assert.equal(u.list().length, 0);
+  assert.equal(store.getItem("homewarrantylife.v1.undo"), null);
+  // drop and clear
+  u.snapshot("one", { items: [] });
+  now += 1000;
+  u.snapshot("two", { items: [] });
+  assert.equal(u.drop(u.list()[1].at), true);
+  assert.deepEqual(u.list().map((s) => s.label), ["two"]);
+  u.clear();
+  assert.equal(u.list().length, 0);
+});
+
+test("undo copies: no room means false, and older copies make way first", () => {
+  let now = Date.parse("2026-12-01T10:00:00Z");
+  const store = memStore(700);
+  const u = Undo.create({ key: "k.undo", storage: store, now: () => now });
+  const pad = "x".repeat(180);
+  assert.equal(u.snapshot("1", { pad }), true);
+  now += 1000;
+  assert.equal(u.snapshot("2", { pad }), true);
+  now += 1000;
+  assert.equal(u.snapshot("3", { pad }), true);
+  assert.ok(u.list().length < 3, "the oldest made way");
+  assert.equal(u.list()[0].label, "3");
+  assert.equal(u.snapshot("too big", { pad: "y".repeat(2000) }), false);
+  assert.equal(u.list()[0].label, "3", "a failed copy changes nothing");
+  assert.deepEqual(JSON.parse(store.getItem("k.undo") || "[]").length > 0, true);
+});
+
+test("Victis Dev tab is spotted only on dev.victis.systems/apps/, and can be forced for tests", () => {
+  assert.equal(Undo.isDevTab({ location: { hostname: "dev.victis.systems", pathname: "/apps/home-warranty-life/" } }), true);
+  assert.equal(Undo.isDevTab({ location: { hostname: "dev.victis.systems", pathname: "/" } }), false);
+  assert.equal(Undo.isDevTab({ location: { hostname: "home-warranty-life.victis.systems", pathname: "/apps/x" } }), false);
+  assert.equal(Undo.isDevTab({ location: { hostname: "localhost", pathname: "/" }, __victisDevTab: true }), true);
+  assert.equal(Undo.isDevTab({ location: { hostname: "dev.victis.systems", pathname: "/apps/x/" }, __victisDevTab: false }), false);
+  assert.equal(Undo.isDevTab(null), false);
+});
