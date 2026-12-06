@@ -128,8 +128,12 @@ try {
       var input = document.querySelector('input[data-change="receipt"]');
       input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
     const t0 = Date.now();
-    await waitFor("receipt read", `/Which of these is the item\\?|couldn't be read|couldn't make out/.test(document.getElementById("app").innerText)`, 240);
+    const ocrLog = async () => console.log("     reader log: " + JSON.stringify(await js(`window.__victisOcrLog || []`)).slice(0, 3000));
+    try {
+      await waitFor("receipt read", `/Which of these is the item\\?|couldn't be read|couldn't make out|couldn't start/.test(document.getElementById("app").innerText)`, 240);
+    } catch (e) { await ocrLog(); await shot("3-receipt-stuck"); throw e; }
     console.log(`     reading took ${Math.round((Date.now() - t0) / 1000)} s`);
+    await ocrLog();
     await shot("3-receipt");
     await expectText("receipt details found", "Maple Hardware", "$153.69", "Cordless Drill Kit", "24 months");
     await click('[data-act="scan-use"]');

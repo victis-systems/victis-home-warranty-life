@@ -14,6 +14,12 @@
  *
  * The engine (about 7 MB of memory) loads on the first read, stays ready for a minute in case
  * there's a second receipt, then is let go.
+ *
+ * The page itself fetches the engine's files and hands them to the engine's worker as blob URLs,
+ * and puts the English model where the worker reads it (IndexedDB, the same store tesseract.js
+ * uses for its cache). The worker then makes no requests of its own, because an Android WebView
+ * doesn't always pass a worker's requests to the app's local files. If the engine still hasn't
+ * moved after a while, the read stops with a plain message rather than spinning forever.
  */
 (function (root) {
   "use strict";
@@ -21,6 +27,10 @@
   var BASE = (root.VICTIS_OCR_BASE || "vendor/tesseract/").replace(/\/?$/, "/");
   var IDLE_MS = 60000;
   var MAX_SIDE = 2000;
+  var STALL_MS = 90000;
+  var MODEL = "eng.traineddata.gz";
+  var CACHE_PATH = "victis-ocr/eng-4.0.0_best_int"; // tesseract.js reads CACHE_PATH + "/eng.traineddata"
+  var log = root.__victisOcrLog = []; // what the engine reported, for the emulator check
 
   var worker = null;
   var starting = null;
@@ -53,22 +63,95 @@
     return libLoading;
   }
 
+  function fetchBytes(name) {
+    return fetch(abs(name)).then(function (r) {
+      if (!r.ok) throw new Error("missing " + name);
+      return r.arrayBuffer();
+    });
+  }
+
+  var blobs = {};
+  function blobUrl(name) {
+    if (blobs[name]) return Promise.resolve(blobs[name]);
+    return fetchBytes(name).then(function (b) {
+      blobs[name] = URL.createObjectURL(new Blob([b], { type: "text/javascript" }));
+      return blobs[name];
+    });
+  }
+
+  // The same database and store idb-keyval (inside tesseract.js) opens by default.
+  function keyval(mode, fn) {
+    return new Promise(function (resolve, reject) {
+      if (!root.indexedDB) { reject(new Error("no IndexedDB")); return; }
+      var req = root.indexedDB.open("keyval-store");
+      req.onupgradeneeded = function () { req.result.createObjectStore("keyval"); };
+      req.onerror = function () { reject(req.error || new Error("IndexedDB")); };
+      req.onsuccess = function () {
+        var db = req.result, tx, out;
+        try { tx = db.transaction("keyval", mode); out = fn(tx.objectStore("keyval")); }
+        catch (e) { db.close(); reject(e); return; }
+        tx.oncomplete = function () { db.close(); resolve(out && "result" in out ? out.result : undefined); };
+        tx.onerror = tx.onabort = function () { db.close(); reject(tx.error || new Error("IndexedDB")); };
+      };
+    });
+  }
+
+  // Puts the English model where the worker reads it. Resolves true when it's there.
+  function placeModel() {
+    var key = CACHE_PATH + "/eng.traineddata";
+    return keyval("readonly", function (st) { return st.get(key); }).then(function (have) {
+      if (have && have.byteLength > 100000) return true;
+      return fetchBytes(MODEL).then(function (b) {
+        return keyval("readwrite", function (st) { return st.put(new Uint8Array(b), key); }).then(function () { return true; });
+      });
+    }).catch(function (e) { log.push("model not placed: " + (e && e.message)); return false; });
+  }
+
   function getWorker() {
     clearTimeout(idleTimer);
     if (worker) return Promise.resolve(worker);
     if (starting) return starting;
-    starting = loadLibrary().then(function (T) {
-      return T.createWorker("eng", 1 /* LSTM only */, {
-        workerPath: abs("worker.min.js"),
-        corePath: abs(simdSupported() ? "tesseract-core-simd-lstm.wasm.js" : "tesseract-core-lstm.wasm.js"),
-        langPath: abs("").replace(/\/$/, ""),
-        gzip: true,
-        cacheMethod: "none",
-        workerBlobURL: false,
-        logger: function (m) {
-          if (progressFn && m && m.status === "recognizing text") progressFn(0.15 + 0.85 * (m.progress || 0), "Reading the words");
-          else if (progressFn && m && /loading/.test(m.status || "")) progressFn(0.1 * (m.progress || 0), "Getting the reader ready");
-        },
+    var core = simdSupported() ? "tesseract-core-simd-lstm.wasm.js" : "tesseract-core-lstm.wasm.js";
+    var mine = starting = loadLibrary().then(function (T) {
+      return Promise.all([blobUrl("worker.min.js"), blobUrl(core), placeModel()]).then(function (r) {
+        log.push("files ready, model in store: " + r[2]);
+        var stall = null;
+        return new Promise(function (resolve, reject) {
+          function watch() {
+            clearTimeout(stall);
+            stall = setTimeout(function () {
+              log.push("stalled");
+              reject(new Error("The receipt reader couldn't start on this device. You can type the details in instead."));
+            }, STALL_MS);
+          }
+          watch();
+          T.createWorker("eng", 1 /* LSTM only */, {
+            workerPath: r[0],
+            corePath: r[1] + "#.js", // tesseract.js wants a path ending in "js"; a blob URL ignores the #
+            langPath: abs("").replace(/\/$/, ""),
+            cachePath: CACHE_PATH,
+            cacheMethod: r[2] ? "readOnly" : "none",
+            gzip: true,
+            workerBlobURL: false,
+            errorHandler: function (e) { log.push("error: " + String(e)); },
+            logger: function (m) {
+              if (!m) return;
+              watch();
+              if (log.length < 200) log.push((m.status || "") + " " + Math.round((m.progress || 0) * 100));
+              if (!progressFn) return;
+              if (m.status === "recognizing text") progressFn(0.15 + 0.85 * (m.progress || 0), "Reading the words");
+              else if (/loading|initializ/.test(m.status || "")) progressFn(0.02 + 0.1 * (m.progress || 0), "Getting the reader ready");
+            },
+          }).then(function (w) {
+            clearTimeout(stall);
+            if (starting !== mine) { try { w.terminate(); } catch (e) { /* gone */ } return; }
+            resolve(w);
+          }, function (err) {
+            clearTimeout(stall);
+            log.push("start failed: " + String(err && err.message || err));
+            reject(err instanceof Error ? err : new Error("The receipt reader couldn't start: " + String(err)));
+          });
+        });
       });
     }).then(function (w) {
       return w.setParameters({ preserve_interword_spaces: "1" }).then(function () {
@@ -77,7 +160,7 @@
         return w;
       });
     }, function (err) {
-      starting = null;
+      if (starting === mine) starting = null;
       throw err;
     });
     return starting;
