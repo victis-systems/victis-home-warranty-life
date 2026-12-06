@@ -1,0 +1,70 @@
+# Signing keys and certificates
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.der
+keystore.properties
+signing.properties
+key.properties
+
+# Passwords, API keys and local settings
+local.properties
+.env
+.env.*
+*.secret
+*.secrets
+secrets/
+secrets.*
+*password*
+*passwd*
+*api-key*
+*api_key*
+*apikey*
+token.txt
+*.token
+google-services.json
+service-account*.json
+*credentials*.json
+.firebase/
+.firebaserc
+
+# Build output
+build/
+**/build/
+dist/
+out/
+release/
+.gradle/
+.kotlin/
+.cxx/
+captures/
+*.apk
+*.aab
+*.ap_
+*.idsig
+*.dex
+node_modules/
+
+# Editors and system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Old versions stay on the local drive
+archived/
+recently_built/
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
