@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Home and Warranty Life</title>
+  <meta name="description" content="Photos of your things, their receipts and warranty end dates, with a reminder before a warranty runs out. Reads receipts on your device. Free, offline, no account." />
+  <meta name="theme-color" content="#2b4f8a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" />
+  <style>
+    /* System fonts only: nothing is loaded from outside the app. */
+    :root {
+      --bg: #f4f6f3;
+      --card: #ffffff;
+      --line: #d9dfd8;
+      --text: #14201b;
+      --soft: #4a5a52;
+      --faint: #6b7a72;
+      --accent: #2b4f8a;
+      --accent-ink: #ffffff;
+      --accent-soft: #e4ebf7;
+      --good: #12704f;
+      --bad: #b3261e;
+      --bad-soft: #fbe9e7;
+      --warn: #8a5a00;
+      --warn-soft: #fdf3e1;
+      --radius: 16px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0e1412; --card: #17201c; --line: #2a3832; --text: #eaf2ee; --soft: #b5c4bc; --faint: #8fa198;
+        --accent: #8fb4f0; --accent-ink: #0b1a33; --accent-soft: #1e2b44; --good: #6fdcb0; --bad: #ff8a80; --bad-soft: #3a1d1b; --warn: #f0c060; --warn-soft: #3a2f17;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 var(--font); }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent); }
+    #app { max-width: 620px; margin: 0 auto; padding: 16px 16px 104px; min-height: 100vh; }
+    h1 { font-size: 26px; margin: 6px 0 6px; }
+    h2 { font-size: 19px; margin: 22px 0 8px; }
+    p { margin: 6px 0 10px; }
+    .soft { color: var(--soft); }
+    .faint { color: var(--faint); font-size: 15px; }
+    .small { font-size: 15px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 12px 0; }
+    .card.good { border-color: var(--good); }
+    .card.bad { border-color: var(--bad); background: var(--bad-soft); }
+    .big { font-size: 34px; font-weight: 700; line-height: 1.15; margin: 4px 0; }
+    .verdict { font-size: 21px; font-weight: 700; margin: 2px 0 6px; }
+    .good-t { color: var(--good); }
+    .bad-t { color: var(--bad); }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .spread { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .btn { min-height: 52px; padding: 10px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-weight: 600; }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .btn.wide { width: 100%; }
+    .btn.huge { width: 100%; min-height: 68px; font-size: 21px; }
+    .btn.ghost { background: transparent; }
+    .btn.danger { color: var(--bad); background: transparent; border-color: var(--bad); }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .link { background: none; border: none; color: var(--accent); padding: 12px 2px; min-height: 48px; text-decoration: underline; font-weight: 600; }
+    label { display: block; font-weight: 600; margin: 14px 0 6px; }
+    .hint { font-weight: 400; color: var(--faint); font-size: 15px; display: block; }
+    input[type=text], input[type=number], input[type=date], input[type=time], select {
+      width: 100%; min-height: 52px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+    }
+    input:focus, select:focus, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .two label { margin-top: 10px; }
+    .check { display: flex; gap: 12px; align-items: center; font-weight: 400; min-height: 48px; }
+    .check input { width: 24px; height: 24px; }
+    .list { margin: 0; padding: 0; list-style: none; }
+    .item { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+    .item:first-child { border-top: none; }
+    .item .what { min-width: 0; }
+    .item .amt { text-align: right; white-space: nowrap; font-weight: 600; }
+    button.item { width: 100%; background: none; border: none; border-top: 1px solid var(--line); text-align: left; padding: 12px 0; min-height: 56px; }
+    button.item:first-child { border-top: none; }
+    .tag { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .tag.bad { background: var(--bad-soft); color: var(--bad); }
+    .notice { background: var(--accent-soft); border-radius: 12px; padding: 12px; margin: 10px 0; }
+    .error { background: var(--bad-soft); color: var(--bad); border-radius: 12px; padding: 12px; margin: 10px 0; font-weight: 600; }
+    .reply { white-space: pre-wrap; }
+    .back { margin: 0 0 4px -4px; }
+    .stub-img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); display: block; margin: 8px 0; }
+    nav#nav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+    nav#nav .inner { display: flex; width: 100%; max-width: 620px; }
+    nav#nav button { flex: 1; min-height: 64px; background: none; border: none; font-weight: 600; font-size: 15px; color: var(--soft); border-top: 3px solid transparent; }
+    nav#nav button[aria-current="page"] { color: var(--accent); border-top-color: var(--accent); }
+    #toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-size: 16px; z-index: 30; max-width: 90vw; text-align: center; display: none; }
+    #toast .toast-undo { background: none; border: none; color: var(--accent-soft); font-weight: 700; text-decoration: underline; padding: 6px 4px 6px 12px; min-height: 40px; }
+    .hidden-amt { letter-spacing: 2px; }
+    .week { margin: 10px 0 0; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    textarea { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); resize: vertical; }
+    input[type=search] { width: 100%; min-height: 52px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); margin-top: 12px; }
+    .card.warn { border-color: var(--warn); background: var(--warn-soft); }
+    .tag.off { background: transparent; color: var(--faint); border: 1px solid var(--line); }
+    .thumb { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none; background: var(--accent-soft); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); }
+    img.thumb:not(.loaded), img.big-thumb:not(.loaded) { visibility: hidden; }
+    button.item { display: flex; gap: 12px; align-items: center; }
+    button.item .what { flex: 1; display: flex; flex-direction: column; }
+    .photos { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0 8px; }
+    .photos .photo { flex: none; width: 120px; display: flex; flex-direction: column; gap: 4px; background: none; border: none; padding: 0; text-align: left; }
+    .photos.edit .photo { width: 140px; }
+    .photos.edit select { min-height: 44px; font-size: 14px; padding: 6px; }
+    .big-thumb { width: 100%; height: 120px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: var(--accent-soft); }
+    img.full { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: var(--card); min-height: 120px; }
+    .receipt-preview { display: block; max-width: 100%; max-height: 260px; margin: 8px auto; border-radius: 12px; border: 1px solid var(--line); }
+    .file-btn { display: flex; align-items: center; justify-content: center; text-align: center; margin: 0; cursor: pointer; }
+    .file-btn:focus-within { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .bar { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 10px 0; }
+    .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+    .cov + .cov { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+    .line-pick { justify-content: space-between; border-top: 1px solid var(--line); margin: 0; padding: 8px 0; }
+    .line-pick:first-child { border-top: none; }
+    .line-pick .what { flex: 1; }
+    .pre { white-space: pre-wrap; word-break: break-word; }
+    .selectable { user-select: text; -webkit-user-select: text; }
+    .danger-link { color: var(--bad); }
+    details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+    [hidden] { display: none !important; }
+
+  </style>
+</head>
+<body>
+<div id="app"><h1>Home and Warranty Life</h1><p class="soft">Loading…</p><noscript><p>This app needs JavaScript turned on.</p></noscript></div>
+<nav id="nav" aria-label="Main"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<!-- Everything below runs on this device. Nothing is loaded from the internet. -->
+<script src="js/core/warranty.js"></script>
+<script src="js/core/receipt-parse.js"></script>
+<script src="js/core/receipt-reader.js"></script>
+<script src="js/core/photos.js"></script>
+<script src="js/core/zip.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Checks one repo against F-DROID.md, the Victis F-Droid standard.
+
+    python3 fdroid-check.py <repo folder>                      # prints findings, exits 1 if anything must be fixed
+    python3 fdroid-check.py <repo folder> --repo-name NAME     # name used to tell Life apps apart (default: folder name)
+    python3 fdroid-check.py <repo folder> --github             # also prints GitHub annotations and a job summary
+    python3 fdroid-check.py <repo folder> --json
+    python3 fdroid-check.py <repo folder> --baseline <base folder>   # a pull request: fail only on what it adds
+
+The master copy lives in victis-systems/tools/fdroid-check.py. Each app repo carries a copy in
+.github/fdroid/. Change the master, then copy it to every app repo, so they all check the same rules.
+
+Standard library only, so it runs anywhere Python 3.8+ does. It reads files; it changes nothing and sends nothing.
+
+Two levels:
+  FIX   F-Droid would reject the app, or it breaks a Victis rule (Google, trackers, code that isn't
+        readable source, a missing listing). The check fails.
+  NOTE  Allowed, but it has to be declared or explained (internet use, minified libraries).
+        The check still passes.
+
+A repo with an Android project (an AndroidManifest.xml) must also have a LICENSE and the F-Droid listing.
+A repo without one gets those as notes, because F-Droid can't take it until it has an Android build.
+A Life app is a repo whose name ends in "-life". Life apps keep every byte on the phone, so the internet
+permission is FIX there, not NOTE. Google sign-in is FIX in every app: no Google at all.
+A Life app with paid AI blocks carries the marker file .github/fdroid/ai-blocks. There the internet permission
+is a NOTE, because the AI block feature is the one part that goes online, and the F-Droid description must
+carry the online disclosure (it must name the Anthropic API), or that is a FIX.
+
+With --baseline (the workflow passes the pull request's base commit), a FIX that is already on the base
+branch is listed as "already on main" and doesn't fail the check. So a pull request fails only on problems
+it brings in, and an old problem never blocks unrelated work. Runs on main itself still report everything.
+
+Paid apps keep their code packed as base64 (APP_B64). The check unpacks it and checks the code inside too.
+"""
+import base64, json, os, re, sys
+
+SKIP_DIRS = {".git", ".github", "node_modules", "build", ".gradle", "dist", "out", ".idea", "test-results",
+             "playwright-report", ".wrangler", "test", "tests", "__tests__", "store", "fastlane", "docs"}
+# Prose (.md, .txt) is not scanned: a README that explains what was removed isn't the app.
+TEXT_EXT = {".html", ".htm", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".json", ".gradle", ".kts", ".xml",
+            ".kt", ".java", ".properties", ".toml", ".yml", ".yaml", ".css", ".py", ".sh"}
+SKIP_FILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "fdroid-check.py"}
+BINARY_EXT = {".jar", ".aar", ".so", ".apk", ".aab", ".dex", ".class", ".exe", ".dll"}
+ALLOWED_BINARIES = {"gradle-wrapper.jar"}  # F-Droid replaces it with its own Gradle
+
+SIGNIN = "Google sign-in"
+TRACKERS = (r"facebook\.com/tr|connect\.facebook\.net|com\.facebook\.(android|sdk)|appsflyer|mixpanel|amplitude\.com|"
+            r"@amplitude/|cdn\.segment|segment\.(io|com)/analytics|branch\.io|onesignal|hotjar|clarity\.ms|"
+            r"adjust\.com|com\.adjust\.sdk|sentry\.io|io\.sentry|@sentry/|bugsnag|datadoghq|newrelic|nr-data\.net|"
+            r"posthog|plausible\.io|matomo|piwik|umami\.is|heapanalytics|fullstory|logrocket|smartlook|instabug|"
+            r"mc\.yandex|appmetrica|flurry|chartboost|unityads|applovin|ironsource|braze|intercom|pendo\.io|"
+            r"static\.cloudflareinsights\.com|cloudflareinsights")
+FONT_CDNS = (r"fonts\.bunny\.net|use\.typekit\.net|p\.typekit\.net|kit\.fontawesome\.com|fonts\.cdnfonts\.com|"
+             r"fast\.fonts\.net|cloud\.typography\.com|fontshare\.com|cdnjs\.cloudflare\.com/ajax/libs/font-awesome|"
+             r"cdn\.jsdelivr\.net/[^\s\"']*(fontsource|font-awesome|/fonts?/)|"
+             r"@font-face[^}]*url\(\s*['\"]?https?://|<link[^>]+href=[\"']https?://[^\"']+\.(woff2?|ttf|otf)")
+
+# (level, label, regex). Matched case-insensitively against each line.
+RULES = [
+    ("FIX", "Google Play services", r"com\.google\.android\.gms|play-services-|com\.google\.gms|google-services\.json"),
+    ("FIX", "Firebase", r"com\.google\.firebase|firebasejs|firebaseio\.com|firebaseapp\.com|['\"]firebase['\"/]|"
+                        r"firebase/(app|auth|firestore|analytics|messaging)|@capacitor-firebase|@react-native-firebase"),
+    ("FIX", "Crashlytics", r"crashlytics"),
+    ("FIX", "Google ML Kit", r"com\.google\.mlkit|\bmlkit\b|@capacitor-mlkit"),
+    ("FIX", "Google Play billing or Play Core", r"com\.android\.billingclient|com\.google\.android\.play[:.]"),
+    ("FIX", "Google Fonts", r"fonts\.googleapis\.com|fonts\.gstatic\.com"),
+    ("FIX", "Font loaded from an outside service (bundle the font files in the app)", FONT_CDNS),
+    ("FIX", "Google Analytics or Tag Manager", r"google-analytics\.com|googletagmanager\.com|\bgtag\(|\bga\(['\"]create"),
+    ("FIX", "Google ads", r"admob|googlesyndication|doubleclick\.net|googleadservices"),
+    ("FIX", "Google reCAPTCHA", r"google\.com/recaptcha|recaptcha/api|gstatic\.com/recaptcha"),
+    ("FIX", SIGNIN, r"accounts\.google\.com|apis\.google\.com/js|gsi/client|www\.googleapis\.com/oauth2|oauth2\.googleapis\.com"),
+    ("FIX", "Google API", r"[a-z0-9.-]*\.googleapis\.com|google\.com/speech-api"),
+    ("FIX", "Tracker, analytics or ad SDK", TRACKERS),
+    ("FIX", "Packed code that isn't readable source", r"APP_B64\s*=\s*['\"][A-Za-z0-9+/=]{20,}"),
+    ("FIX", "Code loaded from the internet when the app runs",
+     r"<script[^>]+src=[\"']https?://|\bimport\s[^;]*?\bfrom\s*[\"']https?://|\bimport\(\s*[\"']https?://"),
+    ("FIX", "Self-updater that installs APKs", r"REQUEST_INSTALL_PACKAGES|application/vnd\.android\.package-archive"),
+    ("NOTE", "Uses the internet (F-Droid lists it; declare what goes to the server)", r"android\.permission\.INTERNET"),
+]
+
+
+def is_life(name):
+    return name.lower().endswith("-life")
+
+
+def skip_match(label, line_l, life):
+    low = line_l.lower()
+    if label.startswith("Uses the internet") and 'tools:node="remove"' in low:
+        return True  # the permission is being removed, which is what we want
+    if label == "Google API" and ("fonts.googleapis" in low or "oauth2" in low):
+        return True  # counted under Google Fonts / Google sign-in
+    return False
+
+
+def find_line(text, idx):
+    return text.count("\n", 0, idx) + 1
+
+
+def has_ai_blocks(root):
+    return os.path.isfile(os.path.join(root, ".github", "fdroid", "ai-blocks"))
+
+
+def scan_text(rel, text, findings, life, where="", ai_blocks=False):
+    for n, line in enumerate(text.splitlines(), 1):
+        line_l = line[:4000]
+        for level, label, rx in RULES:
+            if label.startswith("Packed code") and where:
+                continue
+            m = re.search(rx, line_l, re.I)
+            if not m or skip_match(label, line_l, life):
+                continue
+            if level == "FIX" and label != SIGNIN and not label.startswith("Uses the internet") and any(
+                    f["file"] == rel + where and f["line"] == n and f["level"] == "FIX" for f in findings[-3:]):
+                continue  # one FIX per line is enough to point at it
+            if label == SIGNIN:
+                label = SIGNIN + " (no Google at all: paid apps use the phone key, Life apps have no accounts)"
+            if label.startswith("Uses the internet") and life and ai_blocks:
+                label = "Internet permission in a Life app with AI blocks (only the AI block feature may go online; check the disclosure)"
+            elif label.startswith("Uses the internet") and life:
+                level, label = "FIX", "Internet permission in a Life app (Life apps keep everything on the phone)"
+            start = max(0, m.start() - 40)
+            snippet = line_l[start:start + 120].strip()
+            findings.append({"level": level, "what": label, "file": rel + where, "line": n, "text": snippet})
+    # Speech recognition in a browser or WebView sends the audio to Google unless it is asked to stay on the phone.
+    if re.search(r"webkitSpeechRecognition", text) and not re.search(r"processLocally|VictisSpeech", text):
+        m = re.search(r"webkitSpeechRecognition", text)
+        findings.append({"level": "FIX", "what": "Speech recognition that sends audio to Google (use processLocally)",
+                         "file": rel + where, "line": find_line(text, m.start()), "text": ""})
+
+
+def has_files(folder, names):
+    return all(os.path.isfile(os.path.join(folder, n)) and os.path.getsize(os.path.join(folder, n)) > 0 for n in names)
+
+
+def check(root, name=None):
+    root = os.path.abspath(root)
+    name = name or os.path.basename(root)
+    life = is_life(name)
+    ai_blocks = life and has_ai_blocks(root)
+    findings, files = [], 0
+    has_android = False
+    for dp, dns, fns in os.walk(root):
+        dns[:] = [d for d in dns if d not in SKIP_DIRS]
+        for fn in fns:
+            path = os.path.join(dp, fn)
+            rel = os.path.relpath(path, root).replace(os.sep, "/")
+            ext = os.path.splitext(fn)[1].lower()
+            if fn == "AndroidManifest.xml":
+                has_android = True
+            if fn == "google-services.json":
+                findings.append({"level": "FIX", "what": "Google Play services", "file": rel, "line": 0, "text": "google-services.json"})
+                continue
+            if ext in BINARY_EXT and fn not in ALLOWED_BINARIES:
+                findings.append({"level": "FIX", "what": "Prebuilt binary in the repo (F-Droid builds everything from source)",
+                                 "file": rel, "line": 0, "text": ""})
+                continue
+            if fn in SKIP_FILES or ext not in TEXT_EXT:
+                continue
+            try:
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+            except OSError:
+                continue
+            files += 1
+            if fn.endswith(".min.js"):
+                findings.append({"level": "NOTE", "what": "Minified library (name its project and version; the Android build should take it from npm)",
+                                 "file": rel, "line": 0, "text": ""})
+                continue
+            scan_text(rel, text, findings, life, ai_blocks=ai_blocks)
+            for m in re.finditer(r"APP_B64\s*=\s*['\"]([A-Za-z0-9+/=]{100,})['\"]", text):
+                try:
+                    inner = base64.b64decode(m.group(1)).decode("utf-8", "replace")
+                except Exception:
+                    continue
+                scan_text(rel, inner, findings, life, where=" (inside APP_B64)", ai_blocks=ai_blocks)
+
+    level = "FIX" if has_android else "NOTE"
+    lic = [f for f in os.listdir(root) if f.upper().startswith(("LICENSE", "COPYING"))]
+    if not lic:
+        findings.append({"level": level, "what": "No LICENSE file (F-Droid needs an open-source license)", "file": "", "line": 0, "text": ""})
+    elif life:
+        with open(os.path.join(root, lic[0]), encoding="utf-8", errors="replace") as fh:
+            head = fh.read(3000)
+        if not re.search(r"Apache License", head) or not re.search(r"Version 2\.0", head):
+            findings.append({"level": level, "what": "Life apps are Apache-2.0, and this LICENSE isn't", "file": lic[0], "line": 0, "text": ""})
+
+    listing = os.path.join(root, "fastlane", "metadata", "android", "en-US")
+    missing = []
+    if not has_files(listing, ["title.txt", "short_description.txt", "full_description.txt"]):
+        missing.append("title, short and full description")
+    if not os.path.isfile(os.path.join(listing, "images", "icon.png")):
+        missing.append("images/icon.png")
+    cl = os.path.join(listing, "changelogs")
+    if not (os.path.isdir(cl) and any(f.endswith(".txt") for f in os.listdir(cl))):
+        missing.append("changelogs/<versionCode>.txt")
+    if missing:
+        what = "F-Droid listing incomplete in fastlane/metadata/android/en-US/: " + ", ".join(missing)
+        if not has_android:
+            what += " (needed once the app has an Android build)"
+        findings.append({"level": level, "what": what, "file": "", "line": 0, "text": ""})
+
+    if ai_blocks:
+        full = os.path.join(listing, "full_description.txt")
+        text = open(full, encoding="utf-8", errors="replace").read() if os.path.isfile(full) else ""
+        if not re.search(r"Anthropic API", text, re.I):
+            findings.append({"level": "FIX", "what": "Life app with AI blocks: the F-Droid description must say what goes online, "
+                             "what comes back, that it uses the Anthropic API and why it's online (F-DROID.md rule 5)",
+                             "file": "fastlane/metadata/android/en-US/full_description.txt", "line": 0, "text": ""})
+
+    return {"repo": name, "life_app": life, "android": has_android, "files": files, "findings": findings}
+
+
+def esc(s):
+    return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def main():
+    argv = sys.argv[1:]
+    name = None
+    if "--repo-name" in argv:
+        i = argv.index("--repo-name")
+        name = argv[i + 1] if i + 1 < len(argv) else None
+        del argv[i:i + 2]
+    baseline = None
+    if "--baseline" in argv:
+        i = argv.index("--baseline")
+        baseline = argv[i + 1] if i + 1 < len(argv) else None
+        del argv[i:i + 2]
+    args = [a for a in argv if not a.startswith("--")]
+    if len(args) != 1:
+        print("usage: fdroid-check.py <repo folder> [--repo-name NAME] [--baseline BASE] [--github] [--json]")
+        sys.exit(2)
+    r = check(args[0], name)
+    if baseline and os.path.isdir(baseline):
+        # Same problem, same file, same line of code: it was there before this pull request.
+        def key(f):
+            return (f["what"], f["file"], f["text"].strip())
+        before = {key(f) for f in check(baseline, r["repo"])["findings"] if f["level"] == "FIX"}
+        for f in r["findings"]:
+            if f["level"] == "FIX" and key(f) in before:
+                f["level"] = "OLD"
+    fixes = [f for f in r["findings"] if f["level"] == "FIX"]
+    old = [f for f in r["findings"] if f["level"] == "OLD"]
+    notes = [f for f in r["findings"] if f["level"] == "NOTE"]
+    if "--json" in argv:
+        print(json.dumps(r, indent=2))
+    else:
+        kind = "Life app" if r["life_app"] else "app"
+        print(f"{r['repo']} ({kind}, {'Android build' if r['android'] else 'no Android build yet'}): "
+              f"{len(fixes)} to fix" + (f", {len(old)} already on main" if baseline else "") +
+              f", {len(notes)} notes ({r['files']} files checked)")
+        for f in fixes + old + notes:
+            loc = f"{f['file']}:{f['line']}" if f["line"] else f["file"]
+            print(f"  {f['level']:4} {f['what']}" + (f"  [{loc}]" if loc else "") + (f"  {f['text']}" if f["text"] else ""))
+    if "--github" in argv:
+        for f in fixes + old + notes:
+            kind = {"FIX": "error", "OLD": "warning"}.get(f["level"], "notice")
+            file_part = f"file={f['file'].split(' (inside')[0]}" + (f",line={f['line']}" if f["line"] else "") if f["file"] else ""
+            print(f"::{kind} {file_part}::{esc(f['what'])}")
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a", encoding="utf-8") as fh:
+                fh.write(f"## F-Droid check: {'passed' if not fixes else str(len(fixes)) + ' to fix'}\n\n")
+                fh.write("The rules are in F-DROID.md (copy in `.github/fdroid/`).\n\n")
+                def line(f, label):
+                    loc = f"{f['file']}:{f['line']}" if f["line"] else f["file"]
+                    fh.write(f"- **{label}** {f['what']}" + (f" (`{loc}`)" if loc else "") + "\n")
+                for f in fixes + notes:
+                    line(f, f["level"])
+                if old:
+                    fh.write(f"\n### Already on main ({len(old)}), not from this pull request\n\n"
+                             "These still break the standard and need their own fix, but they don't fail this check.\n\n")
+                    for f in old:
+                        line(f, "FIX")
+                if not fixes and not notes and not old:
+                    fh.write("Nothing found.\n")
+    sys.exit(1 if fixes else 0)
+
+
+if __name__ == "__main__":
+    main()

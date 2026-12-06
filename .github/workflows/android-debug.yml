@@ -1,0 +1,148 @@
+# Builds an unsigned debug APK and an unsigned release bundle of the Android
+# app, checks that the app asks for no internet access (only notifications and
+# start at boot, for reminders), then opens the APK on a silent emulator (no
+# audio) with its network cut off, adds an item, reads a real receipt photo with
+# the offline receipt reader inside the real WebView, checks Back, and checks a
+# reminder is posted by the app's own alarm. Nothing here signs,
+# uploads to Play, or uses any secret.
+name: Android debug build
+
+# Minutes-saving (2026-12-05): no runs on push; pull requests to main or by hand only.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - name: Install
+        working-directory: android-app
+        run: npm ci
+
+      - name: Copy the web app in
+        working-directory: android-app
+        run: npm run sync
+
+      - name: Build debug APK
+        working-directory: android-app/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      # Unsigned: this only proves the release bundle for Play compiles.
+      - name: Build release bundle (unsigned)
+        working-directory: android-app/android
+        run: ./gradlew --no-daemon bundleRelease
+
+      # Proves the release signing setup in app/build.gradle works, using a
+      # throwaway key made on the runner and thrown away with it. The real
+      # upload key is only ever made and kept on the owner's own PC.
+      - name: Sign the release bundle with a throwaway key
+        working-directory: android-app/android
+        run: |
+          T="$RUNNER_TEMP/throwaway-signing"
+          mkdir -p "$T"
+          PW="$(openssl rand -hex 16)"
+          keytool -genkeypair -keystore "$T/throwaway.jks" -storetype PKCS12 -alias upload \
+            -keyalg RSA -keysize 2048 -validity 1 -storepass "$PW" -keypass "$PW" \
+            -dname "CN=Throwaway CI key" -noprompt
+          printf 'storeFile=throwaway.jks\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' "$PW" "$PW" > "$T/keystore.properties"
+          VICTIS_KEYSTORE_PROPERTIES="$T/keystore.properties" ./gradlew --no-daemon bundleRelease
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify -verbose -certs "$AAB" > verify.txt
+          grep -q "jar verified" verify.txt || { cat verify.txt; echo "::error::The signed release bundle didn't verify."; exit 1; }
+          grep -q "CN=Throwaway CI key" verify.txt || { cat verify.txt; echo "::error::The release bundle isn't signed with the key from the settings file."; exit 1; }
+          if grep -q "CN=Android Debug" verify.txt; then echo "::error::The release bundle is signed with the debug key."; exit 1; fi
+          echo "Signed release bundle verified."
+          rm -rf "$T" "$AAB" verify.txt
+
+      - name: Check permissions
+        run: |
+          APK=android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$AAPT2" dump permissions "$APK" | tee permissions.txt
+          # AndroidX adds one app-internal, signature-only permission for its own
+          # broadcast receivers; it gives the app no access to anything. Any
+          # other permission must be listed in android-app/allowed-permissions.txt.
+          ALLOWED=android-app/allowed-permissions.txt
+          [ -f "$ALLOWED" ] || : > "$ALLOWED.none"
+          extra=$(grep "uses-permission" permissions.txt | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" \
+            | grep -v -F -f "$( [ -f "$ALLOWED" ] && echo "$ALLOWED" || echo "$ALLOWED.none" )" || true)
+          if [ -n "$extra" ]; then
+            echo "$extra"
+            echo "::error::The APK asks for a permission that isn't in android-app/allowed-permissions.txt."
+            exit 1
+          fi
+          # This app works with no internet at all, so it must not ask for it.
+          if grep -q "android.permission.INTERNET" permissions.txt; then
+            echo "::error::The APK asks for internet access, and this app works fully offline."
+            exit 1
+          fi
+          "$AAPT2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label):"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  smoke-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-debug-apk
+
+      # The WebView walk-through talks to the page over the DevTools socket with
+      # Node's built-in WebSocket, which needs Node 22.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash .github/scripts/smoke-test.sh app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: smoke/
+          retention-days: 14

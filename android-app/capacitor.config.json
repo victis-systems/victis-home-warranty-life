@@ -1,0 +1,19 @@
+{
+  "appId": "systems.victis.homewarrantylife",
+  "appName": "Home and Warranty Life",
+  "webDir": "www",
+  "backgroundColor": "#f4f6f3",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "path": "android",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

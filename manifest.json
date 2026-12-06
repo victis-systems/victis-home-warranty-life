@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Home and Warranty Life",
+  "short_name": "Warranty Life",
+  "description": "Photos of your things, their receipts and warranty dates in one place, with a reminder before a warranty runs out. Works with no internet. No ads, no tracking, no account.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f3",
+  "theme_color": "#2b4f8a",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

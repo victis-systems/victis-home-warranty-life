@@ -1,0 +1,29 @@
+Home and Warranty Life keeps a photo of each thing you own, its receipt and its warranty end date in one place, and reminds you before a warranty runs out. When the washer breaks in month eleven, you'll know it's still covered, and the receipt is right there.
+
+It's free, it needs no account, and it works with no internet at all. The app doesn't even ask for internet access.
+
+WHAT YOU DO IN IT
+
+• Read a receipt: take a photo and the app reads the store, the date, the total, each item line and any warranty printed on it, right on your phone. Pick the line that's the item and the form fills itself in, with the receipt photo kept.
+• Add things by hand, with photos of the item, the receipt and the label with the model and serial number.
+• Set the warranty as months from the day you bought it, an exact end date, or lifetime. Add a store protection plan too if you bought one.
+• See what's ending soon on the home screen, and search or sort everything you've saved by room or date.
+• Optional reminders 30 days and 7 days before a warranty ends. They come from your phone's own alarm, with no internet.
+• Print a claim sheet for one item, with its photos, receipt details and dates, ready for the store or the maker.
+• Print a home inventory with photos, models, serial numbers and prices: what an insurer asks for after a fire or a break-in. Save it as a PDF from the print screen.
+• Save the list as a spreadsheet, or every end date as a calendar file.
+• Save a backup with every photo in one zip file, and bring it back on a new phone.
+
+NO TRACKING
+
+There's no account, no ads and no analytics. Your things, photos and receipts stay on your phone. Receipts are read on your phone, never sent anywhere. Victis can't see them, and no one else can either.
+
+WHAT MAKES IT DIFFERENT
+
+Based on a search of F-Droid's public library on 12/6/2026, we found no other app built around warranties: what's covered, until when, and a reminder before it ends. General inventory and note apps can hold a list, but they don't know when a warranty runs out and don't read receipts. Home and Warranty Life reads receipts on the phone with Tesseract, so your receipts never leave it. It uses no Google services, has no account and no tracking, and runs nothing in the background. Reminders, if you turn them on, use one alarm for the next one, so it doesn't drain your battery.
+
+FREE
+
+Home and Warranty Life is free and open source (Apache-2.0).
+
+Warranty terms are set by the store or the maker. Check the receipt or the warranty card for what's covered.

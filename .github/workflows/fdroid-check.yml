@@ -1,0 +1,45 @@
+# F-Droid check: every Victis app is built for F-Droid (see .github/fdroid/F-DROID.md).
+# This checks the repo on every pull request and every push to main, and fails if F-Droid would
+# reject the app or it breaks a Victis rule: Google libraries or services, trackers, outside fonts,
+# voice sent to Google, packed or prebuilt code, code loaded from the internet, or a missing listing.
+# On a pull request it fails only on problems the pull request brings in: anything already on main is
+# listed as "already on main" and doesn't block the merge. A push to main reports everything.
+# It only reads files. It needs no secrets and sends nothing anywhere.
+name: F-Droid check
+
+# Minutes-saving (2026-12-05): no runs on push; pull requests to main or by hand only.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fdroid-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fdroid-check:
+    name: F-Droid check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # A pull request is checked out as a merge commit; its first parent is main as it is now.
+          fetch-depth: 2
+
+      - name: Check the repo against the F-Droid standard
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "pull_request" ] && git rev-parse -q --verify HEAD^1 >/dev/null; then
+            git worktree add -q --detach "$RUNNER_TEMP/base" HEAD^1
+            python3 .github/fdroid/fdroid-check.py . --repo-name "$REPO_NAME" --baseline "$RUNNER_TEMP/base" --github
+          else
+            python3 .github/fdroid/fdroid-check.py . --repo-name "$REPO_NAME" --github
+          fi

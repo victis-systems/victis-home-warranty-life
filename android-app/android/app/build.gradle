@@ -1,0 +1,74 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "systems.victis.homewarrantylife"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "systems.victis.homewarrantylife"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0.0"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Release signing. The keystore and its passwords never go in git (see
+    // BUILD.md). The settings file is read from the path in the
+    // VICTIS_KEYSTORE_PROPERTIES environment variable when that is set, so it
+    // can live outside the repo next to the keystore; otherwise from
+    // android-app/android/keystore.properties, which git ignores.
+    def keystorePropsPath = System.getenv("VICTIS_KEYSTORE_PROPERTIES")
+    def keystorePropsFile = keystorePropsPath ? file(keystorePropsPath) : rootProject.file("keystore.properties")
+    if (keystorePropsPath && !keystorePropsFile.exists()) {
+        throw new GradleException("VICTIS_KEYSTORE_PROPERTIES points to ${keystorePropsFile}, which doesn't exist.")
+    }
+    if (keystorePropsFile.exists()) {
+        def keystoreProps = new Properties()
+        keystorePropsFile.withInputStream { keystoreProps.load(it) }
+        def missing = ["storeFile", "storePassword", "keyAlias", "keyPassword"].findAll { !keystoreProps[it] }
+        if (missing) {
+            throw new GradleException("${keystorePropsFile} is missing: ${missing.join(', ')}")
+        }
+        def storeFilePath = keystorePropsFile.parentFile.toPath().resolve(keystoreProps["storeFile"].toString()).toFile()
+        if (!storeFilePath.exists()) {
+            throw new GradleException("The keystore named in ${keystorePropsFile} doesn't exist: ${storeFilePath}")
+        }
+        signingConfigs {
+            release {
+                storeFile storeFilePath
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.release
+    } else {
+        logger.warn("No keystore settings found, so the release build is unsigned and Play won't take it. See BUILD.md.")
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
