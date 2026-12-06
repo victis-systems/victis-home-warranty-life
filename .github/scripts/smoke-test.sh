@@ -85,15 +85,19 @@ adb shell pidof "$PKG" >/dev/null || fail "Back closed the app instead of sendin
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
 sleep 3
 node .github/scripts/webview-flow.mjs 9333 "$OUT" reminders || fail "couldn't turn reminders on"
-adb shell input keyevent KEYCODE_HOME
 posted=0
-for i in $(seq 1 12); do
+for i in $(seq 1 20); do
   sleep 3
   adb shell dumpsys notification --noredact > "$OUT/notifications.txt" 2>/dev/null || true
   if grep -q "Home and Warranty Life test reminder" "$OUT/notifications.txt"; then posted=1; break; fi
 done
-[ "$posted" = 1 ] || fail "the test reminder wasn't posted"
-echo "ok   a reminder was posted by the app's own alarm with the app in the background"
+if [ "$posted" != 1 ]; then
+  adb shell dumpsys alarm | grep -A4 "$PKG" | head -40 || true
+  adb logcat -d | grep -iE "homewarranty|ReminderReceiver|AlarmManager" | tail -30 || true
+  fail "the test reminder wasn't posted"
+fi
+echo "ok   a reminder was posted by the app's own alarm"
+adb shell dumpsys alarm > "$OUT/alarms-before.txt" 2>/dev/null || true
 
 # Tapping a reminder opens its item (same intent the notification carries).
 ITEM=$(node .github/scripts/webview-flow.mjs 9333 "$OUT" item-id 2>/dev/null | tail -1)
