@@ -36,7 +36,7 @@ Run `npm run sync` again whenever `index.html` or anything in `js/` changes.
 
 Receipts are read on the device by [tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 (Apache-2.0) with its WebAssembly core, tesseract.js-core 7.0.0 (Apache-2.0), and the English model from `@tesseract.js-data/eng` 1.0.0 (`4.0.0_best_int`, from Tesseract's tessdata_best, Apache-2.0). All three are exact versions in `android-app/package.json`. Nothing is downloaded while the app runs.
 
-- **Android build:** `npm run sync` copies the files fresh from `android-app/node_modules` into `www/vendor/tesseract/`. The `.wasm.js` cores are the prebuilt files published on npm by the tesseract.js project.
+- **Android build:** `npm run sync` copies the files fresh from `android-app/node_modules` into `www/vendor/tesseract/`, with the model unpacked to `eng.traineddata` (the Android build tools would unpack a `.gz` asset anyway). The `.wasm.js` cores are the prebuilt files published on npm by the tesseract.js project.
 - **Computer version:** `vendor/tesseract/` holds the same files, with `VERSIONS.txt` (versions, licenses and SHA-256 of each file) and the two license texts. Refresh it with `node scripts/vendor-ocr.mjs` after `npm ci` in `android-app`.
 
 ## Checks on GitHub

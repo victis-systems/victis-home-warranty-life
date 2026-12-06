@@ -28,7 +28,10 @@
   var IDLE_MS = 60000;
   var MAX_SIDE = 2000;
   var STALL_MS = 90000;
-  var MODEL = "eng.traineddata.gz";
+  // The Android build tools unpack .gz files when they package an app, so there the model arrives
+  // as eng.traineddata. On a computer it is still eng.traineddata.gz. Either works.
+  var MODELS = ["eng.traineddata.gz", "eng.traineddata"];
+  var modelName = MODELS[0];
   var CACHE_PATH = "victis-ocr/eng-4.0.0_best_int"; // tesseract.js reads CACHE_PATH + "/eng.traineddata"
   var log = root.__victisOcrLog = []; // what the engine reported, for the emulator check
 
@@ -96,12 +99,19 @@
     });
   }
 
+  function fetchModel(i) {
+    return fetchBytes(MODELS[i]).then(function (b) { modelName = MODELS[i]; return b; }, function (e) {
+      if (i + 1 < MODELS.length) return fetchModel(i + 1);
+      throw e;
+    });
+  }
+
   // Puts the English model where the worker reads it. Resolves true when it's there.
   function placeModel() {
     var key = CACHE_PATH + "/eng.traineddata";
     return keyval("readonly", function (st) { return st.get(key); }).then(function (have) {
       if (have && have.byteLength > 100000) return true;
-      return fetchBytes(MODEL).then(function (b) {
+      return fetchModel(0).then(function (b) {
         return keyval("readwrite", function (st) { return st.put(new Uint8Array(b), key); }).then(function () { return true; });
       });
     }).catch(function (e) { log.push("model not placed: " + (e && e.message)); return false; });
@@ -119,10 +129,12 @@
         return new Promise(function (resolve, reject) {
           function watch() {
             clearTimeout(stall);
-            stall = setTimeout(function () {
-              log.push("stalled");
-              reject(new Error("The receipt reader couldn't start on this device. You can type the details in instead."));
-            }, STALL_MS);
+            stall = setTimeout(function () { fail("stalled"); }, STALL_MS);
+          }
+          function fail(why) {
+            clearTimeout(stall);
+            log.push(why);
+            reject(new Error("The receipt reader couldn't start on this device. You can type the details in instead."));
           }
           watch();
           T.createWorker("eng", 1 /* LSTM only */, {
@@ -131,9 +143,9 @@
             langPath: abs("").replace(/\/$/, ""),
             cachePath: CACHE_PATH,
             cacheMethod: r[2] ? "readOnly" : "none",
-            gzip: true,
+            gzip: /\.gz$/.test(modelName),
             workerBlobURL: false,
-            errorHandler: function (e) { log.push("error: " + String(e)); },
+            errorHandler: function (e) { if (starting === mine) fail("error: " + String(e)); else log.push("error: " + String(e)); },
             logger: function (m) {
               if (!m) return;
               watch();

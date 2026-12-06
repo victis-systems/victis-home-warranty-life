@@ -7,6 +7,7 @@
 // what npm has for the pinned versions and needs no internet access.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { OCR_FILES, OCR_LICENSES } from "../../scripts/ocr-files.mjs";
 
@@ -36,7 +37,10 @@ mkdirSync(ocr, { recursive: true });
 for (const f of [...OCR_FILES, ...OCR_LICENSES]) {
   const src = join(appDir, "node_modules", f.pkg, f.from);
   if (!existsSync(src)) fail(`${f.pkg}/${f.from} not found. Run "npm ci" first.`);
-  cpSync(src, join(ocr, f.to));
+  // The Android build tools unpack .gz assets on their own, so unpack the model here and ship it
+  // under the name it will have anyway (the reader looks for either name).
+  if (f.to.endsWith(".traineddata.gz")) writeFileSync(join(ocr, f.to.replace(/\.gz$/, "")), gunzipSync(readFileSync(src)));
+  else cpSync(src, join(ocr, f.to));
 }
 
 // Inject the Android glue script right after the viewport meta tag, before any
