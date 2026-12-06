@@ -83,6 +83,7 @@ try {
     await click('[data-tab="more"]');
     await js(`(function(){var el=document.getElementById("f-ron"); if(!el) throw new Error("no reminder switch: the reminders card only shows in the app"); el.checked=true; el.dispatchEvent(new Event("change",{bubbles:true})); return true;})()`);
     await waitFor("reminders on", `JSON.parse(localStorage.getItem("homewarrantylife.v1")).settings.remind.on === true`, 10);
+    await sleep(1500); // let the app's own reminder sync after saving finish first
     const id = (await stored()).items.find((i) => /washing/i.test(i.name)).id;
     await js(`Capacitor.nativePromise("VictisHomeWarranty", "update", { remindersOn: true, reminders: [{ id: "ci-test", at: Date.now() + 4000, title: "Home and Warranty Life test reminder", text: "From the emulator check", action: "item:${id}" }] }).then(function(){ return true; })`);
     console.log("ok   handed the app one test reminder");
