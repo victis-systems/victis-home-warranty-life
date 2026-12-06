@@ -151,7 +151,7 @@ try {
     const d = await stored();
     const drill = d.items.find((i) => /drill/i.test(i.name));
     if (!drill || !drill.photos.some((p) => p.kind === "receipt")) throw new Error("the receipt photo wasn't kept with the item");
-    const photoOk = await js(`Photos.get(${JSON.stringify(drill.photos[0].id)}).then(function(b){ return !!(b && b.size > 1000); })`);
+    const photoOk = await js(`Photos.get(${JSON.stringify(drill.photos[0].id)}).then(function(r){ return !!(r && r.blob && r.blob.size > 1000); })`);
     if (!photoOk) throw new Error("the receipt photo isn't in the phone's storage");
     console.log("ok   receipt photo kept on the phone");
 
