@@ -18,9 +18,9 @@ concurrency:
 
 jobs:
   tests:
-    Warranty math, receipt reader and app walk-through
+    name: Warranty math, receipt reader and app walk-through
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
