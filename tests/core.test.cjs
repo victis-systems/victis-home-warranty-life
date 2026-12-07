@@ -187,11 +187,11 @@ test("undo copies: no room means false, and older copies make way first", () => 
   assert.deepEqual(JSON.parse(store.getItem("k.undo") || "[]").length > 0, true);
 });
 
-test("Victis Dev tab is spotted only on dev.victis.systems/apps/, and can be forced for tests", () => {
-  assert.equal(Undo.isDevTab({ location: { hostname: "dev.victis.systems", pathname: "/apps/home-warranty-life/" } }), true);
-  assert.equal(Undo.isDevTab({ location: { hostname: "dev.victis.systems", pathname: "/" } }), false);
+test("Victis Dev tab is spotted only on a dev. site under /apps/, and can be forced for tests", () => {
+  assert.equal(Undo.isDevTab({ location: { hostname: "dev.example.test", pathname: "/apps/home-warranty-life/" } }), true);
+  assert.equal(Undo.isDevTab({ location: { hostname: "dev.example.test", pathname: "/" } }), false);
   assert.equal(Undo.isDevTab({ location: { hostname: "home-warranty-life.victis.systems", pathname: "/apps/x" } }), false);
   assert.equal(Undo.isDevTab({ location: { hostname: "localhost", pathname: "/" }, __victisDevTab: true }), true);
-  assert.equal(Undo.isDevTab({ location: { hostname: "dev.victis.systems", pathname: "/apps/x/" }, __victisDevTab: false }), false);
+  assert.equal(Undo.isDevTab({ location: { hostname: "dev.example.test", pathname: "/apps/x/" }, __victisDevTab: false }), false);
   assert.equal(Undo.isDevTab(null), false);
 });

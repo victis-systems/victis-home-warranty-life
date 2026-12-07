@@ -8,7 +8,7 @@
  *   u.list()                -> [{ at, label, data }], newest first, at most 3, none older than 30 days
  *   u.drop(at)              -> takes the copy saved at that time off the list
  *   u.clear()               -> deletes every copy
- *   VictisUndo.isDevTab(win) -> true when the app runs as a tab inside Victis Dev (dev.victis.systems/apps/...),
+ *   VictisUndo.isDevTab(win) -> true when the app runs as a tab inside Victis Dev (its /apps/ tabs on the dev. site),
  *                              where every app shares one storage and "Delete everything" is never shown.
  *                              Tests can force it with window.__victisDevTab = true (or false).
  *
@@ -30,7 +30,7 @@
     if (win.__victisDevTab === true) return true;
     if (win.__victisDevTab === false) return false;
     var loc = win.location || {};
-    return loc.hostname === "dev.victis.systems" && String(loc.pathname || "").indexOf("/apps/") === 0;
+    return String(loc.hostname || "").split(".")[0] === "dev" && String(loc.pathname || "").indexOf("/apps/") === 0;
   }
 
   function create(opts) {

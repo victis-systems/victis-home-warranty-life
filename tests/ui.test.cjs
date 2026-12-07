@@ -544,7 +544,7 @@ test("at most 3 undo copies, and no room means nothing is deleted without saying
 });
 
 test("inside a Victis Dev tab there's no Delete everything and the wipe does nothing", async () => {
-  for (const opts of [{ devTab: true }, { url: "https://dev.victis.systems/apps/home-warranty-life/" }]) {
+  for (const opts of [{ devTab: true }, { url: "https://dev.example.test/apps/home-warranty-life/" }]) {
     const a = open(Object.assign({ seed: { items: [{ id: "a", name: "Couch" }] }, undo: [{ at: new Date().toISOString(), label: "Delete everything", data: { items: [] } }] }, opts));
     a.click('[data-tab="more"]');
     assert.equal(a.d.querySelector('[data-act="wipe"]'), null);
