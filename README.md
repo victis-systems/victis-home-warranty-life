@@ -10,3 +10,5 @@ Photos of your things, their receipts and warranty end dates in one place, with 
 - **Backups** as a zip with every photo, that you save yourself.
 
 Android app (F-Droid) and the same page in a computer's browser. Apache-2.0. See `BUILD.md` to build it and `PRIVACY.md` for what stays where.
+
+Note: possible F-Droid upload.
