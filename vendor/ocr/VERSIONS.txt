@@ -1,0 +1,12 @@
+The receipt reader's files used by the web version of Home and Warranty Life.
+Copied from npm by scripts/vendor-ocr.mjs. The Android build takes these files from npm itself.
+The models are PaddleOCR's PP-OCRv4 mobile text detector and recogniser (Baidu, Apache-2.0), as converted to ONNX
+by RapidOCR (Apache-2.0) and published on npm by paddle-ocr-onnx-models. ONNX Runtime Web (Microsoft, MIT) runs them.
+The code that uses them is js/core/ocr-engine.js and js/core/victis-ocr.js (Victis, Apache-2.0).
+
+ort.wasm.bundle.min.mjs  from onnxruntime-web@1.31.1 (MIT) dist/ort.wasm.bundle.min.mjs  sha256 51bd7168175767324ab0acfcfc4ca94a096a3826e3ebac9ccc4f195eb865f8dd
+ort-wasm-simd-threaded.wasm  from onnxruntime-web@1.31.1 (MIT) dist/ort-wasm-simd-threaded.wasm  sha256 4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d
+ch_PP-OCRv4_det_infer.onnx  from paddle-ocr-onnx-models@0.2.0 (Apache-2.0, in its LICENSE file) models/ch_PP-OCRv4_det_infer.onnx  sha256 d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9
+ch_PP-OCRv4_rec_infer.onnx  from paddle-ocr-onnx-models@0.2.0 (Apache-2.0, in its LICENSE file) models/ch_PP-OCRv4_rec_infer.onnx  sha256 48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b
+LICENSE-paddleocr-models.txt  from paddle-ocr-onnx-models@0.2.0 (Apache-2.0, in its LICENSE file) LICENSE  sha256 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+LICENSE-onnxruntime-web.txt  the MIT license of onnxruntime-web (the package ships no license file)

@@ -34,16 +34,16 @@ Run `npm run sync` again whenever `index.html` or anything in `js/` changes.
 
 ## The receipt reader
 
-Receipts are read on the device by [tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 (Apache-2.0) with its WebAssembly core, tesseract.js-core 7.0.0 (Apache-2.0), and the English model from `@tesseract.js-data/eng` 1.0.0 (`4.0.0_best_int`, from Tesseract's tessdata_best, Apache-2.0). All three are exact versions in `android-app/package.json`. Nothing is downloaded while the app runs.
+Receipts are read on the device by [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s PP-OCRv4 mobile models (Baidu, Apache-2.0; as ONNX from `paddle-ocr-onnx-models` 0.2.0, the RapidOCR conversion) run by [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 (`onnxruntime-web`, Microsoft, MIT) in a Web Worker. Both are exact versions in `android-app/package.json`, and every file is pinned by SHA-256 in `scripts/ocr-files.mjs`. No model or service from Google (Tesseract was replaced because Google trained its English model). Nothing is downloaded while the app runs. The code that drives them, `js/core/ocr-engine.js` and `js/core/victis-ocr.js`, is the same in Payday Life and Victis Budget: change it in all three. The reader needs WebAssembly SIMD (Android System WebView or Chrome 91 or newer); on an older phone the receipt screen says it couldn't read the photo, and the details can be typed in.
 
-- **Android build:** `npm run sync` copies the files fresh from `android-app/node_modules` into `www/vendor/tesseract/`, with the model unpacked to `eng.traineddata` (the Android build tools would unpack a `.gz` asset anyway). The `.wasm.js` cores are the prebuilt files published on npm by the tesseract.js project.
-- **Computer version:** `vendor/tesseract/` holds the same files, with `VERSIONS.txt` (versions, licenses and SHA-256 of each file) and the two license texts. Refresh it with `node scripts/vendor-ocr.mjs` after `npm ci` in `android-app`.
+- **Android build:** `npm run sync` copies the files fresh from `android-app/node_modules` into `www/vendor/ocr/` and stops if one doesn't match its checksum. About 29 MB (Tesseract was about 7 MB).
+- **Computer version:** `vendor/ocr/` holds the same files, with `VERSIONS.txt` (versions, licenses and SHA-256 of each file) and the two license texts. Refresh it with `node scripts/vendor-ocr.mjs` after `npm ci` in `android-app`; `node scripts/vendor-ocr.mjs --check` (run by the Tests check) fails if it doesn't match.
 
 ## Checks on GitHub
 
 Every pull request runs three checks:
 
-- **Tests:** warranty math and receipt parser tests, a walk-through of the real `index.html` in jsdom, and the real offline reader on `tests/fixtures/receipt.jpg` (a made-up receipt).
+- **Tests:** warranty math and receipt parser tests, a walk-through of the real `index.html` in jsdom, and the real offline reader on the made-up receipts in `tests/fixtures/` (`make-hard-receipts.py` draws the two hard ones), and that `vendor/ocr/` matches npm.
 - **F-Droid check:** Google libraries, trackers, outside fonts, prebuilt code, the license and the listing.
 - **Android debug build:** builds a debug APK and an unsigned release bundle, checks the APK asks only for the permissions in `android-app/allowed-permissions.txt` (internet only for Report a bug), then opens it on a silent emulator (no audio). With the emulator's Wi-Fi and data switched off, it adds an item by hand, reads the receipt photo with the real reader inside the WebView and turns it into an item with its photo, reloads to check nothing was lost, checks Back closes a screen first and then sends the app to the background, turns reminders on, checks a reminder is posted by the app's own alarm and that tapping it opens its item, and checks the log for crashes. Screenshots and the log are attached to that run under Artifacts.
 

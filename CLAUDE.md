@@ -1,16 +1,16 @@
 # Home and Warranty Life
 
-Home and Warranty Life is a free Victis Life app for renters and homeowners. It keeps a photo of each thing they own, its receipt and its warranty end date, and reminds them before a warranty runs out. It reads receipts on the device itself (Tesseract, offline). Built for F-Droid, with the same page working in a computer's browser.
+Home and Warranty Life is a free Victis Life app for renters and homeowners. It keeps a photo of each thing they own, its receipt and its warranty end date, and reminds them before a warranty runs out. It reads receipts on the device itself (PaddleOCR models in ONNX Runtime Web, offline; no Google). Built for F-Droid, with the same page working in a computer's browser.
 
 The app is `index.html` (layout and styles) and readable vanilla JavaScript in `js/`, with no build step:
 
 - `js/core/warranty.js`: warranty math (end dates, status, reminders, calendar file).
 - `js/core/receipt-parse.js`: turns receipt text into store, date, total, item lines and any warranty. Written to be reused as is by Budget Life.
-- `js/core/receipt-reader.js`: runs Tesseract (tesseract.js) on a receipt photo, offline. Reusable by Budget Life too.
+- `js/core/receipt-reader.js`: reads a receipt photo, offline, through `js/core/victis-ocr.js` (starts the reader in a worker) and `js/core/ocr-engine.js` (finds and reads the text with PaddleOCR's models in ONNX Runtime Web). Those two files are shared, unchanged, with Payday Life and Victis Budget: keep the three copies the same.
 - `js/core/photos.js`: photos in IndexedDB. `js/core/zip.js`: backups with photos.
 - `js/app.js`: the screens.
 
-`android-app/` wraps it with Capacitor 8. `vendor/tesseract/` holds the reader's files for the computer version only; the Android build copies them fresh from npm (`android-app/scripts/copy-web.mjs`).
+`android-app/` wraps it with Capacitor 8. `vendor/ocr/` holds the reader's npm files (ONNX Runtime Web and the two models, pinned by SHA-256 in `scripts/ocr-files.mjs`) for the computer version only; the Android build copies them fresh from npm (`android-app/scripts/copy-web.mjs`).
 
 ## Rules
 

@@ -24,7 +24,7 @@ Report a bug sends your words, the app version and the Android version to the Vi
 
 WHAT MAKES IT DIFFERENT
 
-Based on a search of F-Droid's public library on 12/6/2026, we found no other app built around warranties: what's covered, until when, and a reminder before it ends. General inventory and note apps can hold a list, but they don't know when a warranty runs out and don't read receipts. Home and Warranty Life reads receipts on the phone with Tesseract, so your receipts never leave it. It uses no Google services, has no account and no tracking, and runs nothing in the background. Reminders, if you turn them on, use one alarm for the next one, so it doesn't drain your battery.
+Based on a search of F-Droid's public library on 12/6/2026, we found no other app built around warranties: what's covered, until when, and a reminder before it ends. General inventory and note apps can hold a list, but they don't know when a warranty runs out and don't read receipts. Home and Warranty Life reads receipts on the phone with PaddleOCR's open models, so your receipts never leave it. It uses no Google services, has no account and no tracking, and runs nothing in the background. Reminders, if you turn them on, use one alarm for the next one, so it doesn't drain your battery.
 
 FREE
 

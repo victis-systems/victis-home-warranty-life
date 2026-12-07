@@ -4,7 +4,7 @@
  *
  * Plain code, no page, no network and no AI: it only reads the text it is given. Made for Home and
  * Warranty Life and written to be reused as is by Budget Life's receipt reader. The text comes
- * from receipt-reader.js (Tesseract on the phone), or from anything else that reads receipts.
+ * from receipt-reader.js (the reader on the phone), or from anything else that reads receipts.
  *
  *   ReceiptParse.parse(text, { today: "2026-12-06", order: "mdy" })
  *     -> { store, date, total, subtotal, tax, lines: [{ name, price, raw }], warranty, text }

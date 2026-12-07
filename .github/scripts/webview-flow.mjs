@@ -2,7 +2,7 @@
 //   node webview-flow.mjs <port> <out folder> [open-form | expect-home | reminders | item-id | expect-item | restore-sync]
 // The smoke test forwards the app's DevTools socket to <port> first (debug builds only).
 // With no step named, it clears the app's storage and walks through adding an item by hand, then
-// reading tests/fixtures/receipt.jpg with the real offline receipt reader (Tesseract in the WebView),
+// reading tests/fixtures/receipt.jpg with the real offline receipt reader (PaddleOCR in the WebView),
 // turning it into an item with its receipt photo, and checking both survive a reload. It checks the
 // words on screen at each step and saves a screenshot of each screen in <out folder>.
 // Needs Node 22 (built-in fetch and WebSocket). Sends nothing anywhere but the local socket.

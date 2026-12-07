@@ -35,10 +35,13 @@ jobs:
       - name: Install test tools
         run: npm ci
 
-      # The receipt reader's engine and English model, the same files the app ships.
+      # The receipt reader's runtime and models, the same files the app ships.
       - name: Install the receipt reader
         working-directory: android-app
         run: npm ci
+
+      - name: The web copy in vendor/ocr/ matches npm and the pinned checksums
+        run: node scripts/vendor-ocr.mjs --check
 
       - name: Run tests
         run: npm test

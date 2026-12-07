@@ -5,7 +5,7 @@
  * Free and offline. Everything lives on this device: the list in localStorage, the photos in
  * IndexedDB (js/core/photos.js). Nothing is ever sent anywhere, except a bug report the person writes
  * and sends from More > Report a bug (js/victis-report-bug.js, the Victis kit). Receipts are read on the device
- * by Tesseract (js/core/receipt-reader.js) and turned into an item by js/core/receipt-parse.js.
+ * itself (js/core/receipt-reader.js) and turned into an item by js/core/receipt-parse.js.
  * Warranty dates and reminders are worked out in js/core/warranty.js.
  */
 (function () {
