@@ -1,6 +1,6 @@
 Home and Warranty Life keeps a photo of each thing you own, its receipt and its warranty end date in one place, and reminds you before a warranty runs out. When the washer breaks in month eleven, you'll know it's still covered, and the receipt is right there.
 
-It's free, it needs no account, and it works with no internet at all. The app doesn't even ask for internet access.
+It's free, it needs no account, and it works with no internet at all. The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone.
 
 WHAT YOU DO IN IT
 
@@ -17,6 +17,10 @@ WHAT YOU DO IN IT
 NO TRACKING
 
 There's no account, no ads and no analytics. Your things, photos and receipts stay on your phone. Receipts are read on your phone, never sent anywhere. Victis can't see them, and no one else can either.
+
+NON-FREE NETWORK SERVICES
+
+Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. The bug intake's code is not public.
 
 WHAT MAKES IT DIFFERENT
 

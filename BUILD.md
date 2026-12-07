@@ -7,7 +7,7 @@ The Android app lives in `android-app/`. It wraps the web app (`index.html` and 
 | App ID (package name) | `systems.victis.homewarrantylife` (permanent once the app is published) |
 | Target and compile SDK | Android 16 (API 36) |
 | Minimum Android version | 7.0 (API 24) |
-| Permissions | Notifications (only the reminders the person turns on; Android asks first) and start at boot (only to set those reminders again after a restart). **No internet.** No camera permission either: "Take a photo" hands off to the phone's own camera app. No exact alarms, wake locks or background service. |
+| Permissions | Notifications (only the reminders the person turns on; Android asks first) and start at boot (only to set those reminders again after a restart). Internet, which is optional and only ever used to send a bug report the person writes (More > Report a bug); nothing else in the app goes online. No camera permission either: "Take a photo" hands off to the phone's own camera app. No exact alarms, wake locks or background service. |
 | License | Apache-2.0 |
 
 ## What you need
@@ -45,7 +45,7 @@ Every pull request runs three checks:
 
 - **Tests:** warranty math and receipt parser tests, a walk-through of the real `index.html` in jsdom, and the real offline reader on `tests/fixtures/receipt.jpg` (a made-up receipt).
 - **F-Droid check:** Google libraries, trackers, outside fonts, prebuilt code, the license and the listing.
-- **Android debug build:** builds a debug APK and an unsigned release bundle, checks the APK asks only for the permissions in `android-app/allowed-permissions.txt` and never for internet, then opens it on a silent emulator (no audio). With the emulator's Wi-Fi and data switched off, it adds an item by hand, reads the receipt photo with the real reader inside the WebView and turns it into an item with its photo, reloads to check nothing was lost, checks Back closes a screen first and then sends the app to the background, turns reminders on, checks a reminder is posted by the app's own alarm and that tapping it opens its item, and checks the log for crashes. Screenshots and the log are attached to that run under Artifacts.
+- **Android debug build:** builds a debug APK and an unsigned release bundle, checks the APK asks only for the permissions in `android-app/allowed-permissions.txt` (internet only for Report a bug), then opens it on a silent emulator (no audio). With the emulator's Wi-Fi and data switched off, it adds an item by hand, reads the receipt photo with the real reader inside the WebView and turns it into an item with its photo, reloads to check nothing was lost, checks Back closes a screen first and then sends the app to the background, turns reminders on, checks a reminder is posted by the app's own alarm and that tapping it opens its item, and checks the log for crashes. Screenshots and the log are attached to that run under Artifacts.
 
 ## Tests
 

@@ -17,7 +17,8 @@ The app is `index.html` (layout and styles) and readable vanilla JavaScript in `
 - **Android app plus a computer version.** The same page runs in a computer's browser (it's served in the Victis Dev tab). Don't add iOS or other app targets.
 - **No Google at all.** No Google libraries, services, fonts, sign-in or ML Kit. The one exception is plain YouTube links (More > Learn), which stay in every Victis app.
 - **No analytics, ads SDKs, or tracking libraries.**
-- **Works with no internet, always.** No network calls at all, no accounts, no cloud sync. The Android app doesn't even have the internet permission. Photos, receipts and the list never leave the device unless the person saves a file themselves.
+- **Works with no internet, always.** No accounts, no cloud sync, and no network calls except Report a bug. The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone. Photos, receipts and the list never leave the device unless the person saves a file themselves.
+- **The one network call.** Report a bug (More, `js/victis-report-bug.js`, the Victis kit, kept identical to `_kits/report-bug/web/`) sends the person's words, the app version and the Android version to the Victis bug intake (`bugs.victis.systems`), only when they tap Send. Derek, 2026-12-07: "add the internet permission and say internet permission is optional for all these apps. It only is ever needed for you to send us a bug report".
 - **Permissive licenses only.** The app is Apache-2.0. No GPL, LGPL or AGPL code or dependencies.
 - **Simple screens.** Big buttons, plain words, one thing per screen.
 - **Secrets never go in the repo.** Signing keystores, key passwords, `local.properties`, `.env` files and API keys. Check staged files before every commit.

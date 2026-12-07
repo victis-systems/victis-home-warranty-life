@@ -100,7 +100,14 @@ def has_ai_blocks(root):
     return os.path.isfile(os.path.join(root, ".github", "fdroid", "ai-blocks"))
 
 
-def scan_text(rel, text, findings, life, where="", ai_blocks=False):
+def has_bug_report(root):
+    # Derek, 2026-12-07: "add the internet permission and say internet permission is optional for all these apps.
+    # It only is ever needed for you to send us a bug report". A Life app with the marker file
+    # .github/fdroid/bug-report may declare the internet permission, used only by its Report a bug screen.
+    return os.path.isfile(os.path.join(root, ".github", "fdroid", "bug-report"))
+
+
+def scan_text(rel, text, findings, life, where="", ai_blocks=False, bug_report=False):
     for n, line in enumerate(text.splitlines(), 1):
         line_l = line[:4000]
         for level, label, rx in RULES:
@@ -116,6 +123,8 @@ def scan_text(rel, text, findings, life, where="", ai_blocks=False):
                 label = SIGNIN + " (no Google at all: paid apps use the phone key, Life apps have no accounts)"
             if label.startswith("Uses the internet") and life and ai_blocks:
                 label = "Internet permission in a Life app with AI blocks (only the AI block feature may go online; check the disclosure)"
+            elif label.startswith("Uses the internet") and life and bug_report:
+                label = "Internet permission in a Life app, used only by Report a bug (check the disclosure)"
             elif label.startswith("Uses the internet") and life:
                 level, label = "FIX", "Internet permission in a Life app (Life apps keep everything on the phone)"
             start = max(0, m.start() - 40)
@@ -137,6 +146,7 @@ def check(root, name=None):
     name = name or os.path.basename(root)
     life = is_life(name)
     ai_blocks = life and has_ai_blocks(root)
+    bug_report = life and has_bug_report(root)
     findings, files = [], 0
     has_android = False
     for dp, dns, fns in os.walk(root):
@@ -166,13 +176,13 @@ def check(root, name=None):
                 findings.append({"level": "NOTE", "what": "Minified library (name its project and version; the Android build should take it from npm)",
                                  "file": rel, "line": 0, "text": ""})
                 continue
-            scan_text(rel, text, findings, life, ai_blocks=ai_blocks)
+            scan_text(rel, text, findings, life, ai_blocks=ai_blocks, bug_report=bug_report)
             for m in re.finditer(r"APP_B64\s*=\s*['\"]([A-Za-z0-9+/=]{100,})['\"]", text):
                 try:
                     inner = base64.b64decode(m.group(1)).decode("utf-8", "replace")
                 except Exception:
                     continue
-                scan_text(rel, inner, findings, life, where=" (inside APP_B64)", ai_blocks=ai_blocks)
+                scan_text(rel, inner, findings, life, where=" (inside APP_B64)", ai_blocks=ai_blocks, bug_report=bug_report)
 
     level = "FIX" if has_android else "NOTE"
     lic = [f for f in os.listdir(root) if f.upper().startswith(("LICENSE", "COPYING"))]

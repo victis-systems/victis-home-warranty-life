@@ -1,6 +1,6 @@
 # Builds an unsigned debug APK and an unsigned release bundle of the Android
-# app, checks that the app asks for no internet access (only notifications and
-# start at boot, for reminders), then opens the APK on a silent emulator (no
+# app, checks that the app asks only for notifications and start at boot (for
+# reminders) and internet (only to send a bug report the person writes), then opens the APK on a silent emulator (no
 # audio) with its network cut off, adds an item, reads a real receipt photo with
 # the offline receipt reader inside the real WebView, checks Back, and checks a
 # reminder is posted by the app's own alarm. Nothing here signs,
@@ -94,9 +94,11 @@ jobs:
             echo "::error::The APK asks for a permission that isn't in android-app/allowed-permissions.txt."
             exit 1
           fi
-          # This app works with no internet at all, so it must not ask for it.
-          if grep -q "android.permission.INTERNET" permissions.txt; then
-            echo "::error::The APK asks for internet access, and this app works fully offline."
+          # Internet is allowed only for Report a bug (it's in allowed-permissions.txt). Derek, 2026-12-07:
+          # "add the internet permission and say internet permission is optional for all these apps. It only
+          # is ever needed for you to send us a bug report". The app must still never ask for network state.
+          if grep -q "android.permission.ACCESS_NETWORK_STATE" permissions.txt; then
+            echo "::error::The APK asks for network state, and this app only goes online to send a bug report."
             exit 1
           fi
           "$AAPT2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label):"

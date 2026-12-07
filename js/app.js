@@ -3,7 +3,8 @@
  * reminder before a warranty runs out.
  *
  * Free and offline. Everything lives on this device: the list in localStorage, the photos in
- * IndexedDB (js/core/photos.js). Nothing is ever sent anywhere. Receipts are read on the device
+ * IndexedDB (js/core/photos.js). Nothing is ever sent anywhere, except a bug report the person writes
+ * and sends from More > Report a bug (js/victis-report-bug.js, the Victis kit). Receipts are read on the device
  * by Tesseract (js/core/receipt-reader.js) and turned into an item by js/core/receipt-parse.js.
  * Warranty dates and reminders are worked out in js/core/warranty.js.
  */
@@ -719,8 +720,11 @@
       '<li class="item"><a href="https://www.youtube.com/results?search_query=are+extended+warranties+worth+it">Are extended warranties worth it? (YouTube)</a></li>' +
       '<li class="item"><a href="https://www.youtube.com/results?search_query=how+to+make+a+home+inventory+for+insurance">Making a home inventory for insurance (YouTube)</a></li>' +
       "</ul></div>";
-    html += '<h2>Privacy</h2><div class="card"><p class="small" style="margin-top:0">Home and Warranty Life has no account and no internet access. Your list, photos and receipts stay on this device. Receipts are read on the device, never sent anywhere. Nobody else can see them, not even the people who made the app.</p>' +
-      '<p class="small soft">The video links open in your web browser, which is the only time anything leaves the app.</p>' +
+    html += '<h2>Something not working?</h2><div class="card"><button class="btn wide" data-act="report-bug">Report a bug</button>' +
+      '<p class="faint" style="margin-bottom:0">Tell us what went wrong. You see exactly what is sent before you send it.</p></div>';
+    html += '<h2>Privacy</h2><div class="card"><p class="small" style="margin-top:0">Home and Warranty Life has no account. The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone. Your list, photos and receipts stay on this device. Receipts are read on the device, never sent anywhere. Nobody else can see them, not even the people who made the app.</p>' +
+      '<p class="small soft">Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send.</p>' +
+      '<p class="small soft">The video links open in your web browser.</p>' +
       '<p class="small soft" style="margin-bottom:0">After Delete everything, a copy stays on this device for 30 days so it can be brought back here in More. You can clear that copy any time.</p></div>' +
       (isDevTab() ? "" : '<button class="btn danger wide" data-act="wipe" style="margin-top:14px"' + (data.items.length ? "" : " disabled") + ">Delete everything</button>") +
       '<p class="faint" style="text-align:center;margin-top:18px">Home and Warranty Life ' + VERSION + ". Free and open source (Apache-2.0).</p>";
@@ -1150,6 +1154,7 @@
       case "remind-on": setReminders(true); break;
       case "notify-settings": phone("openNotificationSettings"); break;
       case "wipe": wipe(); break;
+      case "report-bug": if (window.VictisReportBug) window.VictisReportBug.open(); break;
       case "undo-bring": undo(Number(el.dataset.i)); break;
       case "undo-clear":
         if (isDevTab()) return;
@@ -1222,6 +1227,9 @@
     data: function () { return data; }, phoneSummary: phoneSummary, sync: phoneSync, version: VERSION,
     isDevTab: isDevTab, wipe: wipe, snapshot: snapshot, undoList: undoList, undo: undo, clearUndo: clearUndo, tidyPhotos: tidyPhotos,
   };
+
+  // Report a bug (More): the Victis kit, js/victis-report-bug.js. Sends only what the person writes, when they tap Send.
+  if (window.VictisReportBug) window.VictisReportBug.init({ app: "victis-home-warranty-life", name: "Home and Warranty Life", version: VERSION });
 
   var left = readDraft();
   if (left) {

@@ -1,0 +1,2 @@
+Report a bug. Derek, 2026-12-07: "add the internet permission and say internet permission is optional for all these apps. It only is ever needed for you to send us a bug report".
+The Android app declares the internet permission only so the Report a bug screen can send a report the person writes to bugs.victis.systems. Nothing else in the app goes online.

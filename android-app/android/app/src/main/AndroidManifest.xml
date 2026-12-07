@@ -3,10 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      Home and Warranty Life has no internet access: the Android build removes
-      the permission even if a library asks for it. Items, photos and receipts
-      never leave the phone, and receipts are read on the phone. Video links
-      open in the phone's own browser.
+      Internet: optional, used only to send a bug report the person writes
+      (More > Report a bug, to bugs.victis.systems, only when they tap Send).
+      Nothing else goes online. Items, photos and receipts never leave the
+      phone, and receipts are read on the phone. Video links open in the
+      phone's own browser.
       Notifications are for the warranty reminders the person turns on in More.
       Android asks them first. Start at boot is only so those reminders still
       come after the phone restarts: Android forgets alarms then.
@@ -14,7 +15,8 @@
       which needs no camera permission here. The app asks for no other
       permissions, and needs no exact alarms, wake locks or background service.
     -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Optional: used only to send a bug report the person writes. Nothing else goes online. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 

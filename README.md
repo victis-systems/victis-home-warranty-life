@@ -1,6 +1,6 @@
 # Home and Warranty Life
 
-Photos of your things, their receipts and warranty end dates in one place, with a reminder before a warranty runs out. Free, no account, works with no internet.
+Photos of your things, their receipts and warranty end dates in one place, with a reminder before a warranty runs out. Free, no account, works with no internet. The internet permission is optional and is only ever used to send a bug report you write. Nothing else in the app goes online, and your data stays on your phone.
 
 - **Read a receipt:** take a photo and the app reads the store, date, total, item lines and any warranty printed on it, right on the device. Pick the line that's the item and it fills in the form, receipt photo attached.
 - **Add by hand** with photos of the item, the receipt and the label with the model and serial number.
