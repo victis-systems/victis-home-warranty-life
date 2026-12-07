@@ -112,7 +112,7 @@
       send.disabled = ta.value.trim().replace(/\s/g, '').length < MIN_TEXT;
     }
     function close() { document.removeEventListener('keydown', onKey, true); back.remove(); if (last && last.focus) last.focus(); }
-    function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
+    function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } } // the app's own Escape/Back handler doesn't also fire
     document.addEventListener('keydown', onKey, true);
     back.addEventListener('click', function (e) { if (e.target === back) close(); });
     ta.addEventListener('input', paint);
