@@ -218,7 +218,11 @@
     tab = t; view = null; stack = []; flash = null; render(); window.scrollTo(0, 0);
   }
   // Android's Back button asks this first (see android-app/web-extra/victis-android.js).
-  window.homeWarrantyBack = function () { return back(); };
+  window.homeWarrantyBack = function () {
+    // The Report a bug screen is on top: close it first (the kit closes on Escape).
+    if (document.querySelector(".vrb-back")) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })); return true; }
+    return back();
+  };
 
   // ---- Render --------------------------------------------------------------------------------------------
   function render() {
