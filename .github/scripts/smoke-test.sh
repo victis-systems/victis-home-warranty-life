@@ -111,7 +111,12 @@ adb shell dumpsys alarm > "$OUT/alarms.txt" 2>/dev/null || true
 grep -q "$PKG" "$OUT/alarms.txt" || fail "no alarm is set for the next reminder"
 echo "ok   the next reminder's alarm is set"
 adb shell pidof "$PKG" >/dev/null || fail "the app stopped running during the checks"
-grep -q "FATAL EXCEPTION" "$OUT/logcat.txt" && fail "the log shows a crash"
 adb logcat -d > "$OUT/logcat.txt"
-grep -q "FATAL EXCEPTION" "$OUT/logcat.txt" && fail "the log shows a crash"
+# Print every crash in the log, so the job log shows it. Only a crash in this app fails the test;
+# the emulator's own apps sometimes crash on the software GPU, and that isn't the app's fault.
+if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
+  grep -A 15 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -80
+  grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" && fail "the log shows a crash in the app"
+  echo "note another process crashed on the emulator, not this app (shown above)"
+fi
 echo "Smoke test passed."

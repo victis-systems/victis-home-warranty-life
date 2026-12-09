@@ -1,0 +1,1 @@
+Receipts are now read by PaddleOCR, still right on your phone. It reads receipts more accurately than before.

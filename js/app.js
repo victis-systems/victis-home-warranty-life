@@ -16,7 +16,7 @@
   var PH = window.Photos;
   var Z = window.Zip;
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.0.1";
   var STORE_KEY = "homewarrantylife.v1";
   var DRAFT_KEY = "homewarrantylife.draft";
   var APP_ID = "home-warranty-life";

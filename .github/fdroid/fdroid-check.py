@@ -95,6 +95,10 @@ RULES = [
 
 # The Report a bug kit, and code that talks to a server anywhere else in the app.
 BUG_KIT_FILES = ("victis-report-bug.js", "systems/victis/reportbug/BugReport.kt")
+# Vendored engines whose only "network" code is Emscripten's loader reading the app's own .wasm file
+# from the same folder (a synchronous XMLHttpRequest on a local path). ONNX Runtime Web runs the
+# offline PaddleOCR receipt reader; its files are pinned by SHA-256 in scripts/vendor-ocr.mjs.
+LOCAL_LOADER_FILES = ("ocr/ort.wasm.bundle.min.mjs",)
 NETWORK_CODE = (r"\bfetch\(\s*[`'\"]https?://|new\s+WebSocket\(|XMLHttpRequest|navigator\.sendBeacon|EventSource\(|"
                 r"HttpURLConnection|HttpsURLConnection|\bokhttp3?\b|\bretrofit2?\b|\bktor\b|java\.net\.Socket\b|"
                 r"\bURL\(\s*\"https?://|openConnection\(")
@@ -183,6 +187,8 @@ def check(root, name=None):
             files += 1
             if rel.endswith(BUG_KIT_FILES):
                 bug_kit = True
+            elif rel.replace("\\", "/").endswith(LOCAL_LOADER_FILES):
+                pass
             elif re.search(NETWORK_CODE, text, re.I):
                 net_files.append(rel)
             if fn.endswith(".min.js"):
