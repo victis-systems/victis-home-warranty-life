@@ -1,15 +1,16 @@
 /*
  * Victis OCR engine: reads the text in a photo, on the device, with no internet.
  *
- * Two small PaddleOCR models (Baidu, Apache-2.0), run with ONNX Runtime Web (Microsoft, MIT):
+ * Two small PaddleOCR models (Baidu, Apache-2.0), run with Victis NN (victis-nn.js, Victis's own engine):
  *   1. a text finder (PP-OCRv4 mobile "DB" detector) marks where the text is;
  *   2. a text reader (PP-OCRv4 mobile recogniser) reads each piece it found.
  * Neither model was trained by Google, and nothing here talks to a server.
  *
- * This file is shared, unchanged, by Payday Life, Victis Budget and Home and Warranty Life. It is plain
+ * This file is shared by Victis Nutrition, Payday Life, Victis Budget and Home and Warranty Life; here it runs on
+ * Victis NN instead of ONNX Runtime, through the same few calls. It is plain
  * JavaScript with no DOM: it runs in a Web Worker (victis-ocr.js starts one) and in Node for the tests.
  *
- *   const engine = await VictisOcrEngine.create(ort, { det: bytes, rec: bytes, dict: text });
+ *   const engine = await VictisOcrEngine.create(VictisNN, { det: bytes, rec: bytes, dict: text });
  *   const result = await engine.read({ data: rgba, width, height }, onProgress);
  *     -> { text, confidence, lines: [{ text, confidence, box: { x0, y0, x1, y1 }, words: [...] }], width, height }
  *

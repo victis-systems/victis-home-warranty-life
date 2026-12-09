@@ -1,0 +1,1 @@
+The receipt reader now runs on Victis's own smaller engine. It still reads receipts right on your phone, fully offline.

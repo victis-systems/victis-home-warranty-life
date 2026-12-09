@@ -1,16 +1,16 @@
 /*
  * Victis receipt reader: turns a photo of a receipt into text, on the device, with no internet.
  *
- * It uses PaddleOCR's PP-OCRv4 mobile models (Baidu, Apache-2.0) run by ONNX Runtime Web 1.31.1
- * (Microsoft, MIT), through js/core/victis-ocr.js and js/core/ocr-engine.js (the same files in Payday
- * Life and Victis Budget). The npm files ship inside the app under vendor/ocr/, so nothing is ever
+ * It uses PaddleOCR's PP-OCRv4 mobile models (Baidu, Apache-2.0) run by Victis NN (js/core/victis-nn.js,
+ * Victis's own engine), through js/core/victis-ocr.js and js/core/ocr-engine.js (the same files in
+ * Victis Nutrition and Payday Life). The models ship inside the app under vendor/ocr/, so nothing is ever
  * fetched from a CDN, and the photo never leaves the device. No Google model, no ML Kit, no cloud OCR.
  *
  *   ReceiptReader.read(fileOrBlob, { onProgress(fraction, words) }) -> Promise<{ text, confidence, ms, lines }>
  *   ReceiptReader.prepare(fileOrBlob) -> Promise<HTMLCanvasElement>   (the cleaned-up image)
  *   ReceiptReader.release()                                            (frees the engine now)
  *
- * The engine (about 30 MB of files, more in memory while it reads) loads on the first read, stays ready
+ * The engine (about 16 MB of files, more in memory while it reads) loads on the first read, stays ready
  * for a minute in case there's a second receipt, then is let go.
  *
  * The page itself fetches the engine's files and hands their bytes to the engine's worker, so the worker
@@ -22,7 +22,7 @@
   "use strict";
 
   var BASE = (root.VICTIS_OCR_BASE || "vendor/ocr/").replace(/\/?$/, "/");
-  var CODE = "js/core/"; // victis-ocr.js and ocr-engine.js
+  var CODE = "js/core/"; // victis-ocr.js, victis-nn.js and ocr-engine.js
   var IDLE_MS = 60000;
   var MAX_SIDE = 2000;
   var STALL_MS = 90000;
@@ -37,14 +37,6 @@
 
   function abs(path) {
     try { return new URL(path, root.location.href).href; } catch (e) { return path; }
-  }
-
-  // ONNX Runtime Web needs WebAssembly SIMD (Android System WebView or Chrome 91 or newer).
-  function simdSupported() {
-    try {
-      var bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
-      return typeof WebAssembly === "object" && WebAssembly.validate(bytes);
-    } catch (e) { return false; }
   }
 
   function loadLibrary() {
@@ -86,11 +78,10 @@
     clearTimeout(idleTimer);
     if (reader) return Promise.resolve(reader);
     if (starting) return starting;
-    if (!simdSupported()) return Promise.reject(new Error("This device's web view is too old for the receipt reader. You can type the details in instead."));
     var mine = starting = loadLibrary().then(function (V) {
       return watched(V.create({
         base: abs(BASE),
-        files: { engine: abs(CODE + "ocr-engine.js") },
+        code: abs(CODE),
         onProgress: onEngine,
       }), "starting");
     }).then(function (r) {
@@ -189,5 +180,5 @@
     });
   }
 
-  root.ReceiptReader = { read: read, prepare: prepare, release: release, simdSupported: simdSupported };
+  root.ReceiptReader = { read: read, prepare: prepare, release: release };
 })(typeof window !== "undefined" ? window : this);
