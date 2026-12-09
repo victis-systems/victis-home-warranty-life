@@ -1,7 +1,7 @@
 {
   "name": "home-warranty-life-android",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Android wrapper for Home and Warranty Life. Copies the web app in at build time.",
   "scripts": {
     "copy-web": "node scripts/copy-web.mjs",
