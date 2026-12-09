@@ -1,6 +1,7 @@
-// Runs the same offline receipt reader the app ships (js/core/ocr-engine.js with PaddleOCR's models, run by ONNX
-// Runtime Web) on made-up receipt photos, then the app's receipt parser on what it read. No network: the reader's npm
-// files come from android-app/node_modules (npm ci in android-app first, as CI does). Skipped if that isn't installed.
+// Runs the same offline receipt reader the app ships (js/core/ocr-engine.js with PaddleOCR's models, run by Victis NN,
+// js/core/victis-nn.js) on made-up receipt photos, then the app's receipt parser on what it read. No network: the
+// models come from android-app/node_modules (npm ci in android-app first, as CI does). Skipped if that isn't installed.
+// Everything is loaded with require() and plain paths, so it runs the same on Windows (a Z: drive) as on Linux.
 // receipt.jpg is the sample receipt; the other two (drawn by tests/fixtures/make-hard-receipts.py) are hard to read.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -9,7 +10,7 @@ const fs = require("node:fs");
 const jpeg = require("jpeg-js");
 
 const mods = path.join(__dirname, "..", "android-app", "node_modules");
-const have = fs.existsSync(path.join(mods, "onnxruntime-web")) && fs.existsSync(path.join(mods, "paddle-ocr-onnx-models"));
+const have = fs.existsSync(path.join(mods, "paddle-ocr-onnx-models"));
 const RP = require("../js/core/receipt-parse.js");
 const skip = have ? false : "android-app/node_modules isn't installed";
 
@@ -18,11 +19,9 @@ async function reader() {
   if (engine) return engine;
   const { OCR_FILES } = await import("../scripts/ocr-files.mjs"); // the very files the app ships
   const file = (to) => { const f = OCR_FILES.find((x) => x.to === to); return path.join(mods, f.pkg, f.from); };
-  const ort = await import(file("ort.wasm.bundle.min.mjs"));
-  ort.env.wasm.numThreads = 1;
-  ort.env.wasm.wasmBinary = fs.readFileSync(file("ort-wasm-simd-threaded.wasm"));
+  const nn = require("../js/core/victis-nn.js");
   const Engine = require("../js/core/ocr-engine.js");
-  engine = await Engine.create(ort, { det: fs.readFileSync(file("ch_PP-OCRv4_det_infer.onnx")), rec: fs.readFileSync(file("ch_PP-OCRv4_rec_infer.onnx")) });
+  engine = await Engine.create(nn, { det: fs.readFileSync(file("ch_PP-OCRv4_det_infer.onnx")), rec: fs.readFileSync(file("ch_PP-OCRv4_rec_infer.onnx")) });
   return engine;
 }
 async function parse(name) {

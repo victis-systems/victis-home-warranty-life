@@ -7,8 +7,8 @@ android {
         applicationId "systems.victis.homewarrantylife"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.0.1"
+        versionCode 3
+        versionName "1.0.2"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -47,6 +47,11 @@ android {
         buildTypes.release.signingConfig signingConfigs.release
     } else {
         logger.warn("No keystore settings found, so the release build is unsigned and Play won't take it. See BUILD.md.")
+    }
+    // F-Droid can't read Google's encrypted dependency list, so it isn't put in the APK or bundle.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     buildTypes {
         release {
